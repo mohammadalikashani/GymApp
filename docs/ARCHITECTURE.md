@@ -208,7 +208,7 @@ The sample plan (5 days, rotated, plan duration "30–45 days") includes things 
 | Seen in the PDF | Model change |
 |---|---|
 | A TUT column like `1-0-2`, `1-2-1`, `1-1-3` | `PlannedExercise.tempo: Tempo?` (eccentric–pause–concentric seconds). Shown on the active screen. |
-| Rest given as a range, e.g. `45–60` s | `RestPrescription = exact(s) \| range(min, max) \| none \| unspecified`. A setting chooses whether the timer uses the min, max, or midpoint. The trainer's range is always displayed. |
+| Rest given as a range, e.g. `45–60` s | `RestPrescription = exact(s) \| range(min, max) \| none \| unspecified`. The timer uses the **max** by default (your choice). A setting can switch it to min or midpoint. The trainer's range is always displayed. |
 | Different reps per set, e.g. `12/15/15/20` or `8/12/15 (increasing)` | Each `PlannedSet` has its own `RepTarget`. A plan-level reps text is only a template for the editor. |
 | "Relative failure (30–40 s)", "failure", "30 seconds", "10–15 s hold" | `RepTarget` gains `.failure(hint: DurationRange?)`. `.duration` becomes a `DurationRange`. |
 | `؟` in the reps column, plus a note ("lighter weight, more reps, near failure") | `.unspecified` with a note. Shown as "set by feel" rather than an error, because the trainer deliberately left it open. |
@@ -514,7 +514,7 @@ You have one iPhone. The Watch syncs directly with it (§5) and never needs the 
 - It needs a free Google Cloud OAuth client. Google can expire refresh tokens for apps in "testing" status after 7 days **[verify]**.
 - More code and more moving parts, so I'd only do it if the folder approach turns out to be insufficient.
 
-## 16. Open questions
+## 16. Resolved questions
 
-1. **"H دستگاه"** on Day 3 (horizontal/vertical handle): which machine is this? A Hammer Strength row, a seated cable row with an H-shaped handle, or something else? I need to know to pick the right demo media.
-2. **Rest ranges** like `45–60` s: should the timer default to the **min** (recommended: it's easy to add +15) or the max?
+1. **"H دستگاه"** is the **Hammer Strength row machine**. The library has "Hammer Strength Row (horizontal grip)" and "(vertical/neutral grip)" variants. The parser's alias table maps `H دستگاه` to it.
+2. **Rest ranges** like `45–60` s: the timer defaults to the **maximum** of the range. It stays configurable in Settings (min / mid / max), and the trainer's range is always displayed.
