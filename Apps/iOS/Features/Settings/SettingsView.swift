@@ -33,6 +33,7 @@ struct SettingsView: View {
                         Text(verbatim: s.t("Default rest: %@", s.seconds(s.fallbackRestSeconds)))
                     }
                     Toggle(s.t("Notify when rest ends"), isOn: $s.restEndNotifications)
+                    Toggle(s.t("Ring when rest ends (3-2-1 beeps)"), isOn: $s.restSound)
                 } header: {
                     Text(verbatim: s.t("Rest timer"))
                 } footer: {

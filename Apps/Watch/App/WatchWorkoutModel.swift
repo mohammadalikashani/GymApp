@@ -97,8 +97,17 @@ final class WatchWorkoutModel {
         commit(engine.completeSet(result, ref: step.ref))
     }
 
-    func startActivity() { commit(engine.startActivity()) }
-    func completeActivity() { WKInterfaceDevice.current().play(.success); commit(engine.completeActivity()) }
+    func startTimer() { commit(engine.startTimer()) }
+    func completeTimer() {
+        WKInterfaceDevice.current().play(.success)
+        let weight = (currentStep?.isActivity == false && draftWeight > 0) ? draftWeight : nil
+        commit(engine.completeTimer(weightKg: weight))
+    }
+
+    func isTimed(_ step: WorkoutSequence.Step) -> Bool {
+        step.isActivity || step.plannedSet.target.isTimeBased || step.plannedSet.target.timerTargetSeconds != nil
+            || exercise(step.exerciseID)?.isTimed == true
+    }
     func extendRest(_ s: Int) { commit(engine.extendRest(by: s)) }
     func skipRest() { commit(engine.skipRest()) }
     func skipExercise() { commit(engine.skipExercise()) }
@@ -184,7 +193,15 @@ final class WatchWorkoutModel {
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)))
         }
         alertTask = Task {
-            if interval > 0 { try? await Task.sleep(for: .seconds(interval)) }
+            for secondsLeft in [3.0, 2.0, 1.0] {               // 3-2-1 ticks on the wrist
+                let wait = end.timeIntervalSinceNow - secondsLeft
+                guard wait > -0.3 else { continue }
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                guard !Task.isCancelled else { return }
+                WKInterfaceDevice.current().play(.click)
+            }
+            let remaining = end.timeIntervalSinceNow
+            if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }
             guard !Task.isCancelled else { return }
             WKInterfaceDevice.current().play(.notification)
             try? await Task.sleep(for: .seconds(1.2))

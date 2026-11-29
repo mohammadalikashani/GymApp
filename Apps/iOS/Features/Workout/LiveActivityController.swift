@@ -52,7 +52,7 @@ enum LiveActivityController {
             start = restEnd.addingTimeInterval(-TimeInterval(rest.totalSeconds))
         } else if let activity = state.runningActivity(now: now) {
             phase = .activity
-            label = s.t("Warm-up / cardio")
+            label = model.currentStep?.isActivity == true ? s.t("Warm-up / cardio") : s.t("Time")
             if let reached = activity.targetReachedAt, let target = activity.targetSeconds {
                 end = reached
                 start = reached.addingTimeInterval(-TimeInterval(target))

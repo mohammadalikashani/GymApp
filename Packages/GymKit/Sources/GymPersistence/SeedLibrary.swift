@@ -15,6 +15,7 @@ public struct SeedLibrary: Sendable {
         var instructions: LocalizedText
         var commonMistakes: LocalizedText?
         var frames: [String]
+        var tracking: String?
         var mediaNote: String?
         var attribution: String?
     }
@@ -43,6 +44,7 @@ public struct SeedLibrary: Sendable {
                 instructions: e.instructions,
                 commonMistakes: e.commonMistakes ?? .init(),
                 mediaIDs: media.map { [$0.id] } ?? [],
+                trackingMode: e.tracking.flatMap(TrackingMode.init(rawValue:)),
                 isCustom: false)
             return (exercise, media)
         }
@@ -72,6 +74,7 @@ extension GymRepository {
             }
             fill(\.instructions.en); fill(\.instructions.fa)
             fill(\.commonMistakes.en); fill(\.commonMistakes.fa)
+            if existing.trackingMode == nil, let mode = seedExercise.trackingMode { existing.trackingMode = mode; changed = true }
             if changed { try save(existing) }
         }
         return inserted

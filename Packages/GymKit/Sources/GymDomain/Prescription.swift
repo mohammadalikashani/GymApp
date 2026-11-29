@@ -50,6 +50,16 @@ public enum RepTarget: Codable, Hashable, Sendable {
         if case .duration = self { return true }
         return false
     }
+
+    /// Seconds a Start/Done timer counts down from: the duration, or the time hint of "to failure (30–40 s)".
+    /// nil → the timer counts up.
+    public var timerTargetSeconds: Int? {
+        switch self {
+        case .duration(let r): r.maxSeconds
+        case .failure(let hint): hint?.maxSeconds
+        default: nil
+        }
+    }
 }
 
 /// Rest prescribed after a set (or after a superset round).

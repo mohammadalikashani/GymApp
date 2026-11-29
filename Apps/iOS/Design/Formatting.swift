@@ -91,7 +91,7 @@ extension AppSettings {
         case .exact(let n): return num(n)
         case .range(let lo, let hi): return "\(num(lo))–\(num(hi))"
         case .duration(let r): return durationRangeText(r)
-        case .failure: return self.t("Failure")
+        case .failure(let hint): return hint.map { durationRangeText($0) } ?? self.t("Failure")
         case .unspecified: return "؟"
         }
     }

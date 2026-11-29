@@ -204,6 +204,8 @@ struct SeedTests {
         let updated = try #require(try repo.exercise(id: plank.id))
         #expect(!updated.instructions.fa.isEmpty)           // filled
         #expect(updated.commonMistakes.en == "my own note") // untouched
+        #expect(updated.isTimed)                            // plank is a timed exercise
+        #expect(try repo.exercises().filter(\.isTimed).count == 4)
     }
 
     @Test func missingFileIsDetected() throws {

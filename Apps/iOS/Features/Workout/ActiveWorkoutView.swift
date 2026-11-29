@@ -21,7 +21,7 @@ struct ActiveWorkoutView: View {
                 if let summary = model.summary {
                     WorkoutSummaryView(summary: summary, title: model.session.daySnapshot.name) { model.close() }
                 } else if let step = model.currentStep {
-                    if step.isActivity { activity(step) } else { workout(step) }
+                    if model.isTimed(step) { activity(step) } else { workout(step) }
                 } else {
                     allDone
                 }
@@ -32,6 +32,7 @@ struct ActiveWorkoutView: View {
         }
         .sensoryFeedback(.success, trigger: completeTick)
         .sensoryFeedback(.warning, trigger: model.restFinishedTick)
+        .sensoryFeedback(.impact(weight: .light), trigger: model.countdownTick)
         .sheet(isPresented: $showExerciseList) { ExerciseListSheet(model: model) }
         .sheet(isPresented: $showDemo) {
             if let step = model.currentStep { ExerciseDetailView(exerciseID: step.exerciseID, compact: true) }
@@ -75,10 +76,12 @@ struct ActiveWorkoutView: View {
         .safeAreaInset(edge: .bottom) { controls(step) }
     }
 
-    /// Warm-up / cardio step: big timer, Start → Done.
+    /// Timed step (warm-up/cardio, or a hold like plank/bird-dog): big timer, Start → Done (any time).
     private func activity(_ step: WorkoutSequence.Step) -> some View {
         let a = step.activity
-        let ex = a?.linkedExerciseID.flatMap { model.exercise($0) }
+        let ex = a?.linkedExerciseID.flatMap { model.exercise($0) } ?? (a == nil ? model.exercise(step.exerciseID) : nil)
+        let pe = model.plannedExercise(step.ref.plannedExerciseID)
+        let block = model.state.sequence.block(containing: step.ref.plannedExerciseID)
         return ScrollView {
             VStack(spacing: 14) {
                 ProgressHeader(model: model)
@@ -91,15 +94,29 @@ struct ActiveWorkoutView: View {
                         .frame(width: 84, height: 84)
                         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: s.t("Warm-up / cardio")).font(.caption.weight(.bold)).foregroundStyle(Theme.warning)
-                        Text(verbatim: a?.title.resolved(s.language) ?? "").font(.title3.weight(.bold))
+                        if a != nil {
+                            Text(verbatim: s.t("Warm-up / cardio")).font(.caption.weight(.bold)).foregroundStyle(Theme.warning)
+                        } else if let block, block.kind == .superset || block.kind == .circuit {
+                            Text(verbatim: block.kind == .superset ? s.t("Superset") : s.t("Circuit"))
+                                .font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
+                        }
+                        Text(verbatim: a?.title.resolved(s.language) ?? s.displayName(pe, ex)).font(.title3.weight(.bold))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                 }
                 HStack(spacing: 8) {
-                    infoCell(s.t("Time"), a?.duration.map { s.durationRangeText($0) } ?? "—", .primary)
-                    infoCell(s.t("Rest after"), s.restShort(step.plannedSet.restAfter), Theme.rest)
+                    if a != nil {
+                        infoCell(s.t("Time"), a?.duration.map { s.durationRangeText($0) } ?? "—", .primary)
+                    } else {
+                        infoCell(s.t("Set"), "\(s.num(step.ref.setIndex + 1))/\(s.num(pe?.sets.count ?? 1))", Theme.accent)
+                        infoCell(s.t("Target"), s.targetShort(step.plannedSet.target), .primary)
+                    }
+                    infoCell(s.t("Rest after"), step.endsRound ? s.restShort(step.plannedSet.restAfter) : s.t("Next move"), Theme.rest)
+                }
+                if a == nil {
+                    PreviousPerformanceView(history: model.previous(step.exerciseID))
+                    trainerNotes(step)
                 }
                 TimelineView(.periodic(from: .now, by: 0.5)) { _ in ActivityTimer(step: step, model: model) }
                 if let next = model.nextStep { NextUpLine(step: next, model: model) }
@@ -113,15 +130,17 @@ struct ActiveWorkoutView: View {
                 let started = model.state.activityStarts[step.ref] != nil
                 VStack(spacing: 8) {
                     if started {
-                        Button { completeTick += 1; withAnimation(.snappy) { model.completeActivity() } } label: {
+                        Button { completeTick += 1; withAnimation(.snappy) { model.completeTimer() } } label: {
                             Label(s.t("Done"), systemImage: "checkmark")
                         }
                         .buttonStyle(BigButtonStyle(height: 66))
                     } else {
-                        Button { model.startActivity() } label: { Label(s.t("Start timer"), systemImage: "play.fill") }
+                        Button { model.startTimer() } label: { Label(s.t("Start timer"), systemImage: "play.fill") }
                             .buttonStyle(BigButtonStyle(height: 66))
-                        Button(s.t("Skip")) { withAnimation { model.skipExercise() } }
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        if step.isActivity {
+                            Button(s.t("Skip")) { withAnimation { model.skipExercise() } }
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .disabled(model.state.status == .paused)
@@ -321,7 +340,7 @@ struct ActivityTimer: View {
 
     var body: some View {
         let running = model.state.runningActivity(now: model.now)
-        let target: Int? = { if case .duration(let r) = step.plannedSet.target { return r.maxSeconds } else { return nil } }()
+        let target = step.plannedSet.target.timerTargetSeconds
         let elapsed = running?.elapsedSeconds ?? 0
         let over = target.map { elapsed > Double($0) } ?? false
         ZStack {

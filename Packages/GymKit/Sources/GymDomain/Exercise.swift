@@ -42,6 +42,13 @@ public enum Equipment: String, Codable, Hashable, Sendable, CaseIterable {
     case bench, band, kettlebell, cardioMachine, other
 }
 
+/// How sets of an exercise are measured. nil = weight × reps (the default for older data).
+public enum TrackingMode: String, Codable, Hashable, Sendable {
+    case weightAndReps
+    /// Holds and timed moves (plank, bird-dog…): a Start/Done timer records seconds.
+    case time
+}
+
 public struct Exercise: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
     public var name: LocalizedText
@@ -57,6 +64,7 @@ public struct Exercise: Codable, Hashable, Sendable, Identifiable {
     public var defaultRest: RestPrescription?
     /// Ordered demo media; the first is shown by default.
     public var mediaIDs: [UUID]
+    public var trackingMode: TrackingMode?
     public var isCustom: Bool
     public var archivedAt: Date?
 
@@ -73,6 +81,7 @@ public struct Exercise: Codable, Hashable, Sendable, Identifiable {
         defaultTarget: RepTarget? = nil,
         defaultRest: RestPrescription? = nil,
         mediaIDs: [UUID] = [],
+        trackingMode: TrackingMode? = nil,
         isCustom: Bool = false,
         archivedAt: Date? = nil
     ) {
@@ -88,9 +97,14 @@ public struct Exercise: Codable, Hashable, Sendable, Identifiable {
         self.defaultTarget = defaultTarget
         self.defaultRest = defaultRest
         self.mediaIDs = mediaIDs
+        self.trackingMode = trackingMode
         self.isCustom = isCustom
         self.archivedAt = archivedAt
     }
+}
+
+extension Exercise {
+    public var isTimed: Bool { trackingMode == .time }
 }
 
 public enum MediaKind: String, Codable, Sendable {

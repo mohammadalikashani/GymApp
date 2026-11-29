@@ -22,6 +22,7 @@ final class AppSettings {
     var restEndNotifications: Bool { didSet { defaults.set(restEndNotifications, forKey: "restEndNotifications") } }
     var showSuggestions: Bool { didSet { defaults.set(showSuggestions, forKey: "showSuggestions") } }
     var saveWorkoutsToHealth: Bool { didSet { defaults.set(saveWorkoutsToHealth, forKey: "saveWorkoutsToHealth") } }
+    var restSound: Bool { didSet { defaults.set(restSound, forKey: "restSound") } }
 
     private(set) var calendar: AppCalendar
 
@@ -38,6 +39,7 @@ final class AppSettings {
         restEndNotifications = defaults.object(forKey: "restEndNotifications") as? Bool ?? true
         showSuggestions = defaults.object(forKey: "showSuggestions") as? Bool ?? true
         saveWorkoutsToHealth = defaults.object(forKey: "saveWorkoutsToHealth") as? Bool ?? true
+        restSound = defaults.object(forKey: "restSound") as? Bool ?? true
         calendar = AppCalendar(language: lang)
     }
 

@@ -73,19 +73,20 @@ public struct WorkoutEngine: Sendable {
     @discardableResult
     public mutating func skipSet(_ ref: SetRef) -> [SessionEvent] { emit([.setSkipped(ref)]) }
 
-    /// Start the timer of the current warm-up / cardio step.
+    /// Start the timer of the current step (warm-up/cardio, or a timed set like a plank).
     @discardableResult
-    public mutating func startActivity() -> [SessionEvent] {
-        guard isRunning, let step = state.currentStep, step.isActivity, state.activityStarts[step.ref] == nil else { return [] }
+    public mutating func startTimer() -> [SessionEvent] {
+        guard isRunning, let step = state.currentStep, state.activityStarts[step.ref] == nil else { return [] }
         return emit([.activityStarted(step.ref)])
     }
 
-    /// Finish the current warm-up / cardio step, recording its actual duration, then start the rest after it.
+    /// Finish the current timed step whenever you are done (early or late): records the elapsed seconds
+    /// (and optional weight), then starts the rest that follows.
     @discardableResult
-    public mutating func completeActivity() -> [SessionEvent] {
-        guard isRunning, let step = state.currentStep, step.isActivity else { return [] }
+    public mutating func completeTimer(weightKg: Double? = nil) -> [SessionEvent] {
+        guard isRunning, let step = state.currentStep else { return [] }
         let seconds = state.runningActivity(now: clock.now()).map { Int($0.elapsedSeconds.rounded()) }
-        return completeSet(SetResult(durationSeconds: seconds), ref: step.ref)
+        return completeSet(SetResult(weightKg: weightKg, durationSeconds: seconds), ref: step.ref)
     }
 
     @discardableResult

@@ -33,6 +33,7 @@
    "machine-chest-fly-0.jpg",
    "machine-chest-fly-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -70,6 +71,7 @@
    "incline-db-press-reverse-grip-0.jpg",
    "incline-db-press-reverse-grip-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": "Demo shows the standard grip.",
   "attribution": "free-exercise-db (public domain)"
  },
@@ -107,6 +109,7 @@
    "incline-db-press-0.jpg",
    "incline-db-press-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -143,6 +146,7 @@
    "machine-chest-press-0.jpg",
    "machine-chest-press-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -179,6 +183,7 @@
    "machine-shoulder-press-0.jpg",
    "machine-shoulder-press-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -213,6 +218,7 @@
    "cable-pushdown-straight-bar-0.jpg",
    "cable-pushdown-straight-bar-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -245,6 +251,7 @@
    "lying-one-arm-db-triceps-ext-0.jpg",
    "lying-one-arm-db-triceps-ext-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -282,6 +289,7 @@
    "cable-curl-straight-bar-0.jpg",
    "cable-curl-straight-bar-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -316,6 +324,7 @@
    "plank-0.jpg",
    "plank-1.jpg"
   ],
+  "tracking": "time",
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -350,6 +359,7 @@
    "fa": "• چرخیدن لگن\n• قوس دادن کمر هنگام بالا بردن پا\n• حرکت سریع و بی‌کنترل"
   },
   "frames": [],
+  "tracking": "time",
   "mediaNote": null,
   "attribution": null
  },
@@ -386,6 +396,7 @@
    "stationary-bike-0.jpg",
    "stationary-bike-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -419,6 +430,7 @@
    "elliptical-0.jpg",
    "elliptical-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -455,6 +467,7 @@
    "seated-leg-curl-0.jpg",
    "seated-leg-curl-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -488,6 +501,7 @@
    "standing-calf-raise-0.jpg",
    "standing-calf-raise-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -521,6 +535,7 @@
    "leg-extension-0.jpg",
    "leg-extension-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -557,6 +572,7 @@
    "leg-press-0.jpg",
    "leg-press-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -592,6 +608,7 @@
    "hip-abduction-machine-0.jpg",
    "hip-abduction-machine-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -628,6 +645,7 @@
    "hip-thrust-0.jpg",
    "hip-thrust-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": "Demo shows a barbell; same movement with a plate.",
   "attribution": "free-exercise-db (public domain)"
  },
@@ -664,6 +682,7 @@
    "lat-pulldown-close-v-0.jpg",
    "lat-pulldown-close-v-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -700,6 +719,7 @@
    "lat-pulldown-wide-0.jpg",
    "lat-pulldown-wide-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -739,6 +759,7 @@
    "hammer-row-horizontal-0.jpg",
    "hammer-row-horizontal-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -775,6 +796,7 @@
    "hammer-row-vertical-0.jpg",
    "hammer-row-vertical-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -811,6 +833,7 @@
    "seated-cable-row-v-0.jpg",
    "seated-cable-row-v-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -845,6 +868,7 @@
    "seated-cable-row-reverse-bar-0.jpg",
    "seated-cable-row-reverse-bar-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": "Demo shows a V-grip.",
   "attribution": "free-exercise-db (public domain)"
  },
@@ -878,6 +902,7 @@
    "cable-wrist-curl-0.jpg",
    "cable-wrist-curl-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -911,6 +936,7 @@
    "cable-reverse-wrist-curl-0.jpg",
    "cable-reverse-wrist-curl-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": "Demo shows a barbell; same movement on the cable.",
   "attribution": "free-exercise-db (public domain)"
  },
@@ -945,6 +971,7 @@
    "mountain-climber-0.jpg",
    "mountain-climber-1.jpg"
   ],
+  "tracking": "time",
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -978,6 +1005,7 @@
    "db-lateral-raise-0.jpg",
    "db-lateral-raise-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -1014,6 +1042,7 @@
    "reverse-machine-fly-0.jpg",
    "reverse-machine-fly-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -1050,6 +1079,7 @@
    "seated-db-curl-0.jpg",
    "seated-db-curl-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -1084,6 +1114,7 @@
    "cable-pushdown-rope-0.jpg",
    "cable-pushdown-rope-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -1121,6 +1152,7 @@
    "back-extension-hold-0.jpg",
    "back-extension-hold-1.jpg"
   ],
+  "tracking": "time",
   "mediaNote": "Hold the top position instead of repeating.",
   "attribution": "free-exercise-db (public domain)"
  },
@@ -1156,6 +1188,7 @@
    "machine-squat-0.jpg",
    "machine-squat-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -1189,6 +1222,7 @@
    "hack-squat-0.jpg",
    "hack-squat-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -1224,6 +1258,7 @@
    "glute-bridge-0.jpg",
    "glute-bridge-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  },
@@ -1259,6 +1294,7 @@
    "bodyweight-squat-0.jpg",
    "bodyweight-squat-1.jpg"
   ],
+  "tracking": null,
   "mediaNote": null,
   "attribution": "free-exercise-db (public domain)"
  }

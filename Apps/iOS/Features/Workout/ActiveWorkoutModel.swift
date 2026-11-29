@@ -36,6 +36,8 @@ final class ActiveWorkoutModel {
     private(set) var summary: WorkoutSummary?
     /// Incremented when a rest timer runs out while the app is open (drives haptics).
     private(set) var restFinishedTick = 0
+    /// Incremented on each 3-2-1 countdown beep (drives a light haptic).
+    private(set) var countdownTick = 0
     private var restWatcher: Task<Void, Never>?
 
     var state: SessionState { engine.state }
@@ -118,8 +120,18 @@ final class ActiveWorkoutModel {
     func editSet(_ ref: SetRef, result: SetResult) { run { $0.editSet(ref, result: result) } }
     func clearSet(_ ref: SetRef) { run { $0.clearSet(ref) } }
     func startRest(seconds: Int) { run { $0.startRest(seconds: seconds) } }
-    func startActivity() { run { $0.startActivity() } }
-    func completeActivity() { syncPreferences(); run { $0.completeActivity() } }
+    func startTimer() { run { $0.startTimer() } }
+    func completeTimer() {
+        syncPreferences()
+        let weight = currentStep.map { isTimed($0) && !$0.isActivity } == true ? draftWeight.flatMap { $0 > 0 ? $0 : nil } : nil
+        run { $0.completeTimer(weightKg: weight) }
+    }
+
+    /// Steps that use a Start/Done timer: warm-ups, timed targets, "to failure (30–40 s)", and timed exercises.
+    func isTimed(_ step: WorkoutSequence.Step) -> Bool {
+        step.isActivity || step.plannedSet.target.isTimeBased || step.plannedSet.target.timerTargetSeconds != nil
+            || exercise(step.exerciseID)?.isTimed == true
+    }
     func extendRest(_ seconds: Int) { run { $0.extendRest(by: seconds) } }
     func skipRest() { run { $0.skipRest() } }
     func skipExercise() { run { $0.skipExercise() } }
@@ -250,10 +262,21 @@ final class ActiveWorkoutModel {
         } else {
             return
         }
+        let sound = settings.restSound
         restWatcher = Task { [weak self] in
+            // 3-2-1 beeps, then the ring. Sleeps are absolute to the end time, so drift does not accumulate.
+            for secondsLeft in [3.0, 2.0, 1.0] {
+                let wait = endsAt.timeIntervalSinceNow - secondsLeft
+                guard wait > -0.3 else { continue }
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                guard !Task.isCancelled else { return }
+                if sound { RestSound.beep() }
+                self?.countdownTick += 1
+            }
             let delay = endsAt.timeIntervalSinceNow
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard !Task.isCancelled, let self else { return }
+            if sound { RestSound.ring() }
             self.restFinishedTick += 1
             LiveActivityController.update(self)
         }
@@ -277,7 +300,7 @@ enum RestNotifier {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
+        content.sound = UNNotificationSound(named: UNNotificationSoundName(RestSound.ringFileName))
         content.interruptionLevel = .active
         let request = UNNotificationRequest(identifier: id, content: content,
                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false))

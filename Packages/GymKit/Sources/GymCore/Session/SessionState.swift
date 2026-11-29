@@ -192,10 +192,12 @@ public struct SessionState: Sendable {
     }
 
     /// Time spent in warm-up / cardio activities (from Start until Done, Skip, or the end of the workout).
+    /// Timed strength sets (plank…) are work, not counted here.
     public func activitySeconds(now: EventTimestamp) -> TimeInterval {
         let t = clampedNow(now)
         return activityStarts.reduce(0) { acc, item in
             let (ref, start) = item
+            guard sequence.step(for: ref)?.isActivity == true else { return acc }
             var e = t
             if let done = entries[ref] { e = min(e, time(done.at)) }
             return acc + activeSeconds(from: time(start), to: max(time(start), e))
@@ -216,12 +218,12 @@ public struct SessionState: Sendable {
         public var remainingSeconds: TimeInterval? { targetSeconds.map { max(0, TimeInterval($0) - elapsedSeconds) } }
     }
 
-    /// The running warm-up / cardio timer of the current step, if started and not yet done.
+    /// The running timer of the current step (warm-up/cardio, or a timed set such as a plank), if started and not done.
     public func runningActivity(now: EventTimestamp) -> ActivityStatus? {
-        guard status == .active || status == .paused, let step = currentStep, step.isActivity,
+        guard status == .active || status == .paused, let step = currentStep,
               let start = activityStarts[step.ref], entries[step.ref] == nil else { return nil }
         let elapsed = activeSeconds(from: time(start), to: max(time(start), time(now)))
-        let target: Int? = { if case .duration(let r) = step.plannedSet.target { return r.maxSeconds } else { return nil } }()
+        let target = step.plannedSet.target.timerTargetSeconds
         let paused = status == .paused
         let reachedAt = target.flatMap { tg -> Date? in
             let left = TimeInterval(tg) - elapsed

@@ -227,14 +227,14 @@ struct ActivityTests {
         #expect(e.state.currentStep?.isActivity == true)
         #expect(e.state.runningActivity(now: e.now) == nil)        // not started yet
         clock.advance(20)                                          // walking to the elliptical
-        e.startActivity()
+        e.startTimer()
         clock.advance(300)
         let running = e.state.runningActivity(now: e.now)
         #expect(running?.elapsedSeconds == 300)
         #expect(running?.remainingSeconds == 300)
         #expect(running?.targetReachedAt == clock.now().wall.addingTimeInterval(300))
         clock.advance(320)                                         // went a bit over 10 min
-        e.completeActivity()
+        e.completeTimer()
         let ref = SetRef(plannedExerciseID: Fixtures.warmUpID, setIndex: 0)
         #expect(e.state.result(for: ref)?.durationSeconds == 620)
         #expect(e.state.currentRest(now: e.now)?.totalSeconds == 120)   // trainer's rest after warm-up
@@ -251,8 +251,8 @@ struct ActivityTests {
         e.start()
         #expect(e.state.progress.setsTotal == 3)
         #expect(e.state.progress.exercisesTotal == 1)
-        e.startActivity()
-        e.completeActivity()
+        e.startTimer()
+        e.completeTimer()
         #expect(e.state.progress.setsCompleted == 0)
     }
 
@@ -260,7 +260,7 @@ struct ActivityTests {
         let clock = ManualClock()
         var e = engine(clock)
         e.start()
-        e.startActivity()
+        e.startTimer()
         clock.advance(100)
         e.pause()
         clock.advance(500)
@@ -283,10 +283,56 @@ struct ActivityTests {
         let clock = ManualClock()
         var e = engine(clock)
         e.start()
-        e.startActivity()
+        e.startTimer()
         clock.advance(200)
         let restored = WorkoutEngine(sessionID: e.sessionID, deviceID: "phone", day: e.day, events: e.events, clock: clock)
         #expect(restored.state.runningActivity(now: restored.now)?.elapsedSeconds == 200)
+    }
+}
+
+@Suite("Timed sets (plank, bird-dog)")
+struct TimedSetTests {
+    @Test func plankTimerStopsEarlyAndCountsAsWork() {
+        let clock = ManualClock()
+        var e = Fixtures.engine(clock: clock)
+        e.start()
+        e.skipExercise(Fixtures.fly.id); e.skipExercise(Fixtures.press.id)
+        #expect(e.state.currentStep?.exerciseID == Fixtures.plankID)
+        clock.advance(10)
+        e.startTimer()
+        clock.advance(12)
+        let running = e.state.runningActivity(now: e.now)
+        #expect(running?.targetSeconds == 40)                    // "to failure (30–40 s)" counts down from 40
+        #expect(running?.remainingSeconds == 28)
+        clock.advance(13)
+        e.completeTimer()                                        // done early at 25 s
+        #expect(e.state.result(for: SetRef(plannedExerciseID: Fixtures.plank.id, setIndex: 0))?.durationSeconds == 25)
+        #expect(e.state.currentStep?.exerciseID == Fixtures.birdDogID)   // superset partner, no rest in between
+        #expect(e.state.currentRest(now: e.now) == nil)
+        #expect(e.state.activitySeconds(now: e.now) == 0)       // holds are work, not warm-up
+        #expect(e.state.workSeconds(now: e.now) == 35)
+    }
+
+    @Test func timerWithoutTargetCountsUp() {
+        var day = Fixtures.day
+        day.blocks[2].exercises[0].sets = day.blocks[2].exercises[0].sets.map { var s = $0; s.target = .failure(hint: nil); return s }
+        let clock = ManualClock()
+        var e = WorkoutEngine(sessionID: UUID(), deviceID: "p", day: day, clock: clock)
+        e.start(); e.skipExercise(Fixtures.fly.id); e.skipExercise(Fixtures.press.id)
+        e.startTimer()
+        clock.advance(70)
+        #expect(e.state.runningActivity(now: e.now)?.targetSeconds == nil)
+        #expect(e.state.runningActivity(now: e.now)?.elapsedSeconds == 70)
+        #expect(e.state.runningActivity(now: e.now)?.targetReachedAt == nil)
+    }
+
+    @Test func birdDogRestStartsAfterRound() {
+        let clock = ManualClock()
+        var e = Fixtures.engine(clock: clock)
+        e.start(); e.skipExercise(Fixtures.fly.id); e.skipExercise(Fixtures.press.id)
+        e.startTimer(); clock.advance(30); e.completeTimer()       // plank
+        e.startTimer(); clock.advance(30); e.completeTimer()       // bird-dog ends the round
+        #expect(e.state.currentRest(now: e.now)?.totalSeconds == 30)
     }
 }
 

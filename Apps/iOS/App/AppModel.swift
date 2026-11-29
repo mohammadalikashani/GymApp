@@ -64,6 +64,7 @@ final class AppModel {
     /// First-launch seeding and crash/reboot recovery.
     func bootstrap() {
         if watch == nil { watch = WatchSync(app: self) }
+        RestSound.installNotificationSound()
         perform {
             if let url = Bundle.main.url(forResource: "library", withExtension: "json", subdirectory: "SeedLibrary") {
                 try repository.importSeed(SeedLibrary(libraryJSON: Data(contentsOf: url)))
@@ -135,7 +136,9 @@ final class AppModel {
             startWorkout(plan: plan, day: day)
         }
         if args.bool(forKey: "startWorkout") { isWorkoutPresented = activeWorkout != nil }
+        for _ in 0..<args.integer(forKey: "skipExercises") { activeWorkout?.skipExercise() }
         for _ in 0..<args.integer(forKey: "completeSets") { activeWorkout?.completeSet() }
+        if args.bool(forKey: "startTimer") { activeWorkout?.startTimer() }
     }
     #endif
 

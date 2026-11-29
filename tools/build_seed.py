@@ -38,6 +38,7 @@ def main(dataset_path, out_dir):
             "instructions": {"en": "\n".join(src["instructions"]) if src else "", "fa": texts.get(m["slug"], {}).get("fa", "")},
             "commonMistakes": {"en": texts.get(m["slug"], {}).get("mistakes_en", ""), "fa": texts.get(m["slug"], {}).get("mistakes_fa", "")},
             "frames": frames,
+            "tracking": m.get("tracking"),
             "mediaNote": m.get("mediaNote"),
             "attribution": "free-exercise-db (public domain)" if frames else None,
         })

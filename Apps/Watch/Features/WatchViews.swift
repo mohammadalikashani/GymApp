@@ -64,7 +64,7 @@ struct WatchWorkoutView: View {
                     TimelineView(.periodic(from: .now, by: 0.5)) { _ in
                         if let rest = model.state.currentRest(now: model.now) {
                             WatchRestView(rest: rest, model: model)
-                        } else if step.isActivity {
+                        } else if model.isTimed(step) {
                             WatchActivityView(step: step, model: model)
                         } else {
                             WatchSetView(step: step, model: model)
@@ -212,7 +212,7 @@ struct WatchActivityView: View {
 
     var body: some View {
         let running = model.state.runningActivity(now: model.now)
-        let target: Int? = { if case .duration(let r) = step.plannedSet.target { return r.maxSeconds } else { return nil } }()
+        let target = step.plannedSet.target.timerTargetSeconds
         VStack(spacing: 6) {
             Text(verbatim: model.title(step)).font(.system(size: 13, weight: .semibold)).lineLimit(3).minimumScaleFactor(0.7)
             Text(verbatim: timeText(running, target))
@@ -220,9 +220,9 @@ struct WatchActivityView: View {
                 .foregroundStyle(WatchTheme.warm)
                 .environment(\.layoutDirection, .leftToRight)
             if running == nil {
-                Button(s.t("Start timer")) { model.startActivity() }.tint(WatchTheme.accent).buttonStyle(.borderedProminent)
+                Button(s.t("Start timer")) { model.startTimer() }.tint(WatchTheme.accent).buttonStyle(.borderedProminent)
             } else {
-                Button(s.t("Done")) { model.completeActivity() }.tint(WatchTheme.accent).buttonStyle(.borderedProminent)
+                Button(s.t("Done")) { model.completeTimer() }.tint(WatchTheme.accent).buttonStyle(.borderedProminent)
             }
         }
     }
