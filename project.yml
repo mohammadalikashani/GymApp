@@ -1,0 +1,64 @@
+name: GymApp
+options:
+  bundleIdPrefix: io.github.mohammadalikashani
+  deploymentTarget:
+    iOS: "26.0"
+    watchOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # Set your Apple ID team in Xcode (Signing & Capabilities) or here:
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+packages:
+  GymKit:
+    path: Packages/GymKit
+targets:
+  GymApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: Apps/iOS
+        excludes:
+          - "Resources/SeedLibrary"
+      - path: Apps/iOS/Resources/SeedLibrary
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: GymKit
+        product: GymDomain
+      - package: GymKit
+        product: GymCore
+      - package: GymKit
+        product: GymPersistence
+    info:
+      path: Apps/iOS/Info.plist
+      properties:
+        CFBundleDisplayName: Gym
+        CFBundleLocalizations: [en, fa]
+        CFBundleDevelopmentRegion: en
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mohammadalikashani.gym
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: NO
+        LOCALIZATION_PREFERS_STRING_CATALOGS: NO
+schemes:
+  GymApp:
+    build:
+      targets:
+        GymApp: all
+    run:
+      config: Debug

@@ -1,0 +1,49 @@
+import SwiftUI
+import GymDomain
+
+struct SettingsView: View {
+    @Environment(AppSettings.self) private var s
+
+    var body: some View {
+        @Bindable var s = s
+        NavigationStack {
+            Form {
+                Section(s.t("General")) {
+                    Picker(s.t("Language"), selection: $s.language) {
+                        Text(verbatim: "فارسی").tag(AppLanguage.persian)
+                        Text(verbatim: "English").tag(AppLanguage.english)
+                    }
+                    Picker(s.t("Appearance"), selection: $s.appearance) {
+                        Text(verbatim: s.t("Dark")).tag(AppearanceMode.dark)
+                        Text(verbatim: s.t("Light")).tag(AppearanceMode.light)
+                        Text(verbatim: s.t("System")).tag(AppearanceMode.system)
+                    }
+                }
+                Section {
+                    Toggle(s.t("Start rest automatically after a set"), isOn: $s.autoStartRest)
+                    Picker(s.t("When the plan gives a range"), selection: $s.restRangePolicy) {
+                        Text(verbatim: s.t("Use the maximum")).tag(RestRangePolicy.maximum)
+                        Text(verbatim: s.t("Use the midpoint")).tag(RestRangePolicy.midpoint)
+                        Text(verbatim: s.t("Use the minimum")).tag(RestRangePolicy.minimum)
+                    }
+                    Stepper(value: $s.fallbackRestSeconds, in: 15...300, step: 15) {
+                        Text(verbatim: s.t("Default rest: %@", s.seconds(s.fallbackRestSeconds)))
+                    }
+                    Toggle(s.t("Notify when rest ends"), isOn: $s.restEndNotifications)
+                } header: {
+                    Text(verbatim: s.t("Rest timer"))
+                } footer: {
+                    Text(verbatim: s.t("Default rest is used only when the plan does not specify one."))
+                }
+                Section(s.t("Suggestions")) {
+                    Toggle(s.t("Show weight suggestions"), isOn: $s.showSuggestions)
+                }
+                Section {
+                    Label(s.t("Everything works offline. Nothing leaves this phone."), systemImage: "lock.shield")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(s.t("Settings"))
+        }
+    }
+}
