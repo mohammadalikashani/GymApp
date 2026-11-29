@@ -70,6 +70,8 @@ public enum SessionEventKind: Codable, Hashable, Sendable {
     case exerciseUnskipped(plannedExerciseID: UUID)
     /// Manual navigation; persisted so recovery reopens on the same exercise.
     case focused(plannedExerciseID: UUID)
+    /// Starts the timer of a warm-up / cardio activity step (completed with `.setLogged`).
+    case activityStarted(SetRef)
     case restStarted(plannedSeconds: Int, after: SetRef?)
     case restExtended(seconds: Int)
     case restEnded(RestEndReason)

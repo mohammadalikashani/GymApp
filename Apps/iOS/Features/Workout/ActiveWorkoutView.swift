@@ -21,7 +21,7 @@ struct ActiveWorkoutView: View {
                 if let summary = model.summary {
                     WorkoutSummaryView(summary: summary, title: model.session.daySnapshot.name) { model.close() }
                 } else if let step = model.currentStep {
-                    workout(step)
+                    if step.isActivity { activity(step) } else { workout(step) }
                 } else {
                     allDone
                 }
@@ -73,6 +73,71 @@ struct ActiveWorkoutView: View {
         }
         .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom) { controls(step) }
+    }
+
+    /// Warm-up / cardio step: big timer, Start → Done.
+    private func activity(_ step: WorkoutSequence.Step) -> some View {
+        let a = step.activity
+        let ex = a?.linkedExerciseID.flatMap { model.exercise($0) }
+        return ScrollView {
+            VStack(spacing: 14) {
+                ProgressHeader(model: model)
+                TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                    if let rest = model.state.currentRest(now: model.now) { RestCard(rest: rest, model: model) }
+                }
+                HStack(alignment: .top, spacing: 12) {
+                    ExerciseDemoView(asset: ex?.mediaIDs.first.flatMap { try? app.repository.media(id: $0) },
+                                     locator: app.locator, contentMode: .fill)
+                        .frame(width: 84, height: 84)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: s.t("Warm-up / cardio")).font(.caption.weight(.bold)).foregroundStyle(Theme.warning)
+                        Text(verbatim: a?.title.resolved(s.language) ?? "").font(.title3.weight(.bold))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: 8) {
+                    infoCell(s.t("Time"), a?.duration.map { s.durationRangeText($0) } ?? "—", .primary)
+                    infoCell(s.t("Rest after"), s.restShort(step.plannedSet.restAfter), Theme.rest)
+                }
+                TimelineView(.periodic(from: .now, by: 0.5)) { _ in ActivityTimer(step: step, model: model) }
+                if let next = model.nextStep { NextUpLine(step: next, model: model) }
+            }
+            .padding(.horizontal, Theme.gutter)
+            .padding(.bottom, 12)
+        }
+        .scrollIndicators(.hidden)
+        .safeAreaInset(edge: .bottom) {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                let started = model.state.activityStarts[step.ref] != nil
+                VStack(spacing: 8) {
+                    if started {
+                        Button { completeTick += 1; withAnimation(.snappy) { model.completeActivity() } } label: {
+                            Label(s.t("Done"), systemImage: "checkmark")
+                        }
+                        .buttonStyle(BigButtonStyle(height: 66))
+                    } else {
+                        Button { model.startActivity() } label: { Label(s.t("Start timer"), systemImage: "play.fill") }
+                            .buttonStyle(BigButtonStyle(height: 66))
+                        Button(s.t("Skip")) { withAnimation { model.skipExercise() } }
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(model.state.status == .paused)
+                .padding(.horizontal, Theme.gutter).padding(.top, 10).padding(.bottom, 6)
+                .background(Theme.background)
+            }
+        }
+    }
+
+    private func infoCell(_ label: String, _ value: String, _ tint: Color) -> some View {
+        VStack(spacing: 4) {
+            Text(verbatim: label).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            Text(verbatim: value).font(.headline.monospacedDigit()).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, minHeight: 58)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private func exerciseHeader(_ step: WorkoutSequence.Step) -> some View {
@@ -247,6 +312,44 @@ enum NumericField: String, Identifiable {
 }
 
 // MARK: - Pieces
+
+/// Big countdown for a warm-up / cardio step. Counts down the trainer's time, then counts up the overtime.
+struct ActivityTimer: View {
+    @Environment(AppSettings.self) private var s
+    let step: WorkoutSequence.Step
+    let model: ActiveWorkoutModel
+
+    var body: some View {
+        let running = model.state.runningActivity(now: model.now)
+        let target: Int? = { if case .duration(let r) = step.plannedSet.target { return r.maxSeconds } else { return nil } }()
+        let elapsed = running?.elapsedSeconds ?? 0
+        let over = target.map { elapsed > Double($0) } ?? false
+        ZStack {
+            Circle().stroke(Theme.warning.opacity(0.18), lineWidth: 14)
+            Circle()
+                .trim(from: 0, to: target.map { min(1, elapsed / Double(max($0, 1))) } ?? 0)
+                .stroke(over ? Theme.accent : Theme.warning, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 2) {
+                Text(verbatim: running == nil ? s.t("Ready") : (over ? s.t("Time is up") : (target == nil ? s.t("Elapsed") : s.t("Remaining"))))
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(over ? Theme.accent : .secondary)
+                Text(verbatim: timeText(running: running, target: target, elapsed: elapsed, over: over))
+                    .font(.system(size: 56, weight: .bold, design: .rounded)).monospacedDigit()
+                    .environment(\.layoutDirection, .leftToRight)
+                if running?.isPaused == true { Text(verbatim: s.t("Paused")).font(.caption).foregroundStyle(Theme.warning) }
+            }
+        }
+        .frame(width: 230, height: 230)
+        .padding(.vertical, 6)
+        .sensoryFeedback(.warning, trigger: over)
+    }
+
+    private func timeText(running: SessionState.ActivityStatus?, target: Int?, elapsed: TimeInterval, over: Bool) -> String {
+        guard running != nil else { return target.map { s.calendar.duration(TimeInterval($0)) } ?? s.calendar.duration(0) }
+        guard let target else { return s.calendar.duration(elapsed) }
+        return over ? "+" + s.calendar.duration(elapsed - Double(target)) : s.calendar.duration((Double(target) - elapsed).rounded(.up))
+    }
+}
 
 /// Four labelled cells: Set · Reps · TUT · Rest — the whole prescription at a glance.
 struct PrescriptionStrip: View {

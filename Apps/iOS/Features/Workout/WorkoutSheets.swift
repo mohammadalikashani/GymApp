@@ -195,6 +195,10 @@ struct WorkoutSummaryView: View {
                         stat(s.t("Volume"), s.t("%@ kg", s.dec(summary.volumeKg.rounded())))
                         stat(s.t("Skipped"), s.num(summary.setsSkipped))
                     }
+                    GridRow {
+                        stat(s.t("Warm-up / cardio"), s.calendar.duration(summary.activitySeconds))
+                        Color.clear.frame(maxWidth: .infinity, minHeight: 1)
+                    }
                 }
                 if !summary.records.isEmpty {
                     Card {

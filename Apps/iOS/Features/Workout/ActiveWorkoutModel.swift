@@ -9,6 +9,7 @@ struct WorkoutSummary {
     var totalSeconds: TimeInterval
     var workSeconds: TimeInterval
     var restSeconds: TimeInterval
+    var activitySeconds: TimeInterval
     var setsCompleted: Int
     var setsSkipped: Int
     var volumeKg: Double
@@ -115,6 +116,8 @@ final class ActiveWorkoutModel {
     func editSet(_ ref: SetRef, result: SetResult) { run { $0.editSet(ref, result: result) } }
     func clearSet(_ ref: SetRef) { run { $0.clearSet(ref) } }
     func startRest(seconds: Int) { run { $0.startRest(seconds: seconds) } }
+    func startActivity() { run { $0.startActivity() } }
+    func completeActivity() { syncPreferences(); run { $0.completeActivity() } }
     func extendRest(_ seconds: Int) { run { $0.extendRest(by: seconds) } }
     func skipRest() { run { $0.skipRest() } }
     func skipExercise() { run { $0.skipExercise() } }
@@ -135,13 +138,15 @@ final class ActiveWorkoutModel {
             let logs = state.setLogs(sessionID: session.id)
             let history = try app.repository.allSetLogs().filter { $0.sessionID != session.id }
             try app.repository.replaceSetLogs(sessionID: session.id, with: logs)
-            let completed = logs.filter { $0.status == .completed }
+            let setLogs = logs.filter { state.sequence.step(for: SetRef(plannedExerciseID: $0.plannedExerciseID, setIndex: $0.setIndex))?.isActivity != true }
+            let completed = setLogs.filter { $0.status == .completed }
             summary = WorkoutSummary(
                 totalSeconds: state.totalSeconds(now: now), workSeconds: state.workSeconds(now: now),
-                restSeconds: state.restSeconds(now: now), setsCompleted: completed.count,
-                setsSkipped: logs.count - completed.count,
+                restSeconds: state.restSeconds(now: now), activitySeconds: state.activitySeconds(now: now),
+                setsCompleted: completed.count,
+                setsSkipped: setLogs.count - completed.count,
                 volumeKg: completed.reduce(0) { $0 + ($1.result.weightKg ?? 0) * Double($1.result.reps ?? 0) },
-                records: PersonalRecords.newRecords(session: logs, history: history))
+                records: PersonalRecords.newRecords(session: setLogs, history: history))
         }
     }
 
@@ -203,10 +208,21 @@ final class ActiveWorkoutModel {
     private func rescheduleRestAlerts() {
         restWatcher?.cancel()
         RestNotifier.cancel()
-        guard let rest = state.currentRest(now: now), let endsAt = rest.endsAt else { return }
-        if settings.restEndNotifications {
-            let next = currentStep.flatMap { exercise($0.exerciseID)?.name.resolved(settings.language) } ?? ""
-            RestNotifier.schedule(at: endsAt, title: settings.t("Rest is over"), body: next)
+        let endsAt: Date
+        if let rest = state.currentRest(now: now), let end = rest.endsAt {
+            endsAt = end
+            if settings.restEndNotifications {
+                let next = currentStep.map { settings.displayName(plannedExercise($0.ref.plannedExerciseID), exercise($0.exerciseID)) } ?? ""
+                RestNotifier.schedule(at: end, title: settings.t("Rest is over"), body: next)
+            }
+        } else if let activity = state.runningActivity(now: now), let end = activity.targetReachedAt {
+            endsAt = end
+            if settings.restEndNotifications {
+                let title = currentStep?.activity?.title.resolved(settings.language) ?? ""
+                RestNotifier.schedule(at: end, title: settings.t("Time is up"), body: title)
+            }
+        } else {
+            return
         }
         restWatcher = Task { [weak self] in
             let delay = endsAt.timeIntervalSinceNow

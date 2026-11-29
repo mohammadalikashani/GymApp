@@ -37,6 +37,8 @@ public struct SessionState: Sendable {
     public private(set) var pauses: [Pause] = []
     public private(set) var rests: [Rest] = []
     public private(set) var notes: [String] = []
+    /// When each warm-up / cardio step's timer was started.
+    public private(set) var activityStarts: [SetRef: EventTimestamp] = [:]
     public private(set) var maxLamport: Int = 0
     public private(set) var eventIDs: Set<UUID> = []
 
@@ -74,6 +76,9 @@ public struct SessionState: Sendable {
             skippedExercises.remove(id)
         case .focused(let id):
             focusedExerciseID = id
+        case .activityStarted(let ref):
+            closeOpenRest(at: ts)
+            if activityStarts[ref] == nil { activityStarts[ref] = ts }
         case .restStarted(let seconds, let after):
             closeOpenRest(at: ts)
             rests.append(Rest(start: ts, plannedSeconds: max(0, seconds), extensionSeconds: 0, explicitEnd: nil, after: after))
@@ -186,9 +191,43 @@ public struct SessionState: Sendable {
         }
     }
 
-    /// Total minus rest.
+    /// Time spent in warm-up / cardio activities (from Start until Done, Skip, or the end of the workout).
+    public func activitySeconds(now: EventTimestamp) -> TimeInterval {
+        let t = clampedNow(now)
+        return activityStarts.reduce(0) { acc, item in
+            let (ref, start) = item
+            var e = t
+            if let done = entries[ref] { e = min(e, time(done.at)) }
+            return acc + activeSeconds(from: time(start), to: max(time(start), e))
+        }
+    }
+
+    /// Total minus rest and warm-up/cardio: time spent on strength sets.
     public func workSeconds(now: EventTimestamp) -> TimeInterval {
-        max(0, totalSeconds(now: now) - restSeconds(now: now))
+        max(0, totalSeconds(now: now) - restSeconds(now: now) - activitySeconds(now: now))
+    }
+
+    public struct ActivityStatus: Hashable, Sendable {
+        public var elapsedSeconds: TimeInterval
+        public var targetSeconds: Int?
+        public var isPaused: Bool
+        /// Wall-clock moment the target time is reached (for notifications). nil when paused, untimed or already reached.
+        public var targetReachedAt: Date?
+        public var remainingSeconds: TimeInterval? { targetSeconds.map { max(0, TimeInterval($0) - elapsedSeconds) } }
+    }
+
+    /// The running warm-up / cardio timer of the current step, if started and not yet done.
+    public func runningActivity(now: EventTimestamp) -> ActivityStatus? {
+        guard status == .active || status == .paused, let step = currentStep, step.isActivity,
+              let start = activityStarts[step.ref], entries[step.ref] == nil else { return nil }
+        let elapsed = activeSeconds(from: time(start), to: max(time(start), time(now)))
+        let target: Int? = { if case .duration(let r) = step.plannedSet.target { return r.maxSeconds } else { return nil } }()
+        let paused = status == .paused
+        let reachedAt = target.flatMap { tg -> Date? in
+            let left = TimeInterval(tg) - elapsed
+            return (paused || left <= 0) ? nil : now.wall.addingTimeInterval(left)
+        }
+        return ActivityStatus(elapsedSeconds: elapsed, targetSeconds: target, isPaused: paused, targetReachedAt: reachedAt)
     }
 
     public func pausedSeconds(now: EventTimestamp) -> TimeInterval {
@@ -269,11 +308,11 @@ public struct SessionState: Sendable {
         var completed = 0, skipped = 0
         for id in ids {
             if skippedExercises.contains(id) { skipped += 1; continue }
-            let steps = sequence.steps.filter { $0.ref.plannedExerciseID == id }
+            let steps = sequence.setSteps.filter { $0.ref.plannedExerciseID == id }
             if steps.allSatisfy({ isDone($0.ref) }) { completed += 1 }
         }
         var setsDone = 0, setsSkipped = 0
-        for step in sequence.steps {
+        for step in sequence.setSteps {
             if skippedExercises.contains(step.ref.plannedExerciseID) { setsSkipped += 1; continue }
             switch entries[step.ref]?.status {
             case .completed?: setsDone += 1
@@ -282,7 +321,7 @@ public struct SessionState: Sendable {
             }
         }
         return Progress(exercisesTotal: ids.count, exercisesCompleted: completed, exercisesSkipped: skipped,
-                        setsTotal: sequence.steps.count, setsCompleted: setsDone, setsSkipped: setsSkipped)
+                        setsTotal: sequence.setSteps.count, setsCompleted: setsDone, setsSkipped: setsSkipped)
     }
 
     /// Materialise history rows for a finished session.

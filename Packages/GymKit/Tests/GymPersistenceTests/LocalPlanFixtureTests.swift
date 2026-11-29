@@ -40,7 +40,7 @@ struct LocalPlanFixtureTests {
                 guardCount += 1
             }
             engine.finish()
-            #expect(engine.state.progress.setsCompleted == engine.state.sequence.steps.count)
+            #expect(engine.state.progress.setsCompleted == engine.state.sequence.setSteps.count)
         }
     }
 }

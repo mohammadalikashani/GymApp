@@ -8,10 +8,12 @@ struct SequenceTests {
     @Test func singlesThenSupersetRoundRobin() {
         let seq = WorkoutSequence(day: Fixtures.day)
         let order = seq.steps.map { ($0.exerciseID, $0.ref.setIndex) }
-        #expect(seq.steps.count == 12)
+        #expect(seq.steps.count == 13)
+        #expect(seq.setSteps.count == 12)
         #expect(order.prefix(3).allSatisfy { $0.0 == Fixtures.flyID })
+        #expect(seq.steps.last?.isActivity == true)
         // Superset alternates plank / bird-dog
-        let tail = order.suffix(6).map(\.0)
+        let tail = order.dropLast().suffix(6).map(\.0)
         #expect(tail == [Fixtures.plankID, Fixtures.birdDogID, Fixtures.plankID, Fixtures.birdDogID, Fixtures.plankID, Fixtures.birdDogID])
     }
 
@@ -28,7 +30,7 @@ struct SequenceTests {
 
     @Test func unspecifiedRestIsNilNotGuessed() {
         var day = Fixtures.day
-        day.blocks[1].exercises[0].sets[0].restAfter = .unspecified
+        day.blocks[0].exercises[0].sets[0].restAfter = .unspecified
         let seq = WorkoutSequence(day: day)
         #expect(seq.restSeconds(after: SetRef(plannedExerciseID: Fixtures.fly.id, setIndex: 0), policy: .maximum) == nil)
     }
@@ -60,7 +62,7 @@ struct SessionFlowTests {
     @Test func fallbackRestWhenPlanIsSilent() {
         var e = Fixtures.engine(prefs: .init(fallbackRestSeconds: 75))
         var day = e.day
-        day.blocks[1].exercises[0].sets[0].restAfter = .unspecified
+        day.blocks[0].exercises[0].sets[0].restAfter = .unspecified
         e = WorkoutEngine(sessionID: e.sessionID, deviceID: "phone", day: day, preferences: .init(fallbackRestSeconds: 75), clock: ManualClock())
         e.start()
         e.completeSet(SetResult(reps: 12))
@@ -183,7 +185,7 @@ struct SessionFlowTests {
     @Test func noRestAfterTheVeryLastSet() {
         var e = Fixtures.engine()
         e.start()
-        for id in [Fixtures.fly.id, Fixtures.press.id, Fixtures.plank.id] { e.skipExercise(id) }
+        for id in [Fixtures.fly.id, Fixtures.press.id, Fixtures.plank.id, Fixtures.coolDownID] { e.skipExercise(id) }
         e.completeSet(SetResult(durationSeconds: 30))
         e.completeSet(SetResult(durationSeconds: 30))
         e.completeSet(SetResult(durationSeconds: 30))
@@ -209,6 +211,82 @@ struct SessionFlowTests {
         #expect(logs.filter { $0.status == .completed }.count == 1)
         #expect(logs.filter { $0.status == .skipped }.count == 3)
         #expect(logs.first?.target == .range(12, 15))
+    }
+}
+
+@Suite("Warm-up and cardio")
+struct ActivityTests {
+    func engine(_ clock: ManualClock) -> WorkoutEngine {
+        WorkoutEngine(sessionID: UUID(), deviceID: "phone", day: Fixtures.warmUpDay, clock: clock)
+    }
+
+    @Test func warmUpIsTimedAndCountedSeparately() {
+        let clock = ManualClock()
+        var e = engine(clock)
+        e.start()
+        #expect(e.state.currentStep?.isActivity == true)
+        #expect(e.state.runningActivity(now: e.now) == nil)        // not started yet
+        clock.advance(20)                                          // walking to the elliptical
+        e.startActivity()
+        clock.advance(300)
+        let running = e.state.runningActivity(now: e.now)
+        #expect(running?.elapsedSeconds == 300)
+        #expect(running?.remainingSeconds == 300)
+        #expect(running?.targetReachedAt == clock.now().wall.addingTimeInterval(300))
+        clock.advance(320)                                         // went a bit over 10 min
+        e.completeActivity()
+        let ref = SetRef(plannedExerciseID: Fixtures.warmUpID, setIndex: 0)
+        #expect(e.state.result(for: ref)?.durationSeconds == 620)
+        #expect(e.state.currentRest(now: e.now)?.totalSeconds == 120)   // trainer's rest after warm-up
+        #expect(e.state.currentStep?.exerciseID == Fixtures.flyID)
+        clock.advance(120)
+        #expect(e.state.activitySeconds(now: e.now) == 620)
+        #expect(e.state.restSeconds(now: e.now) == 120)
+        #expect(e.state.totalSeconds(now: e.now) == 760)
+        #expect(e.state.workSeconds(now: e.now) == 20)
+    }
+
+    @Test func activitiesAreNotCountedAsSets() {
+        var e = engine(ManualClock())
+        e.start()
+        #expect(e.state.progress.setsTotal == 3)
+        #expect(e.state.progress.exercisesTotal == 1)
+        e.startActivity()
+        e.completeActivity()
+        #expect(e.state.progress.setsCompleted == 0)
+    }
+
+    @Test func pauseStopsWarmUpClock() {
+        let clock = ManualClock()
+        var e = engine(clock)
+        e.start()
+        e.startActivity()
+        clock.advance(100)
+        e.pause()
+        clock.advance(500)
+        #expect(e.state.runningActivity(now: e.now)?.elapsedSeconds == 100)
+        #expect(e.state.runningActivity(now: e.now)?.targetReachedAt == nil)
+        e.resume()
+        clock.advance(50)
+        #expect(e.state.runningActivity(now: e.now)?.elapsedSeconds == 150)
+    }
+
+    @Test func skippingWarmUpMovesOn() {
+        var e = engine(ManualClock())
+        e.start()
+        e.skipExercise()
+        #expect(e.state.currentStep?.exerciseID == Fixtures.flyID)
+        #expect(e.state.activitySeconds(now: e.now) == 0)
+    }
+
+    @Test func warmUpSurvivesRestart() {
+        let clock = ManualClock()
+        var e = engine(clock)
+        e.start()
+        e.startActivity()
+        clock.advance(200)
+        let restored = WorkoutEngine(sessionID: e.sessionID, deviceID: "phone", day: e.day, events: e.events, clock: clock)
+        #expect(restored.state.runningActivity(now: restored.now)?.elapsedSeconds == 200)
     }
 }
 

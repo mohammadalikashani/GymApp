@@ -22,12 +22,21 @@ enum Fixtures {
     static let birdDog = PlannedExercise.uniform(exerciseID: birdDogID, count: 3,
                                                  target: .duration(.init(seconds: 30)), rest: .seconds(30))
 
+    static let coolDownID = UUID(uuidString: "00000000-0000-0000-0000-00000000C001")!
     static let day = PlanDay(name: "Day 1", blocks: [
-        PlanBlock(kind: .activity, activity: Activity(title: .init(en: "Elliptical", fa: "الپتیکال"),
-                                                      duration: .init(seconds: 600))),
         .single(fly),
         .single(press),
         PlanBlock(kind: .superset, exercises: [plank, birdDog]),
+        PlanBlock(id: coolDownID, kind: .activity, activity: Activity(title: .init(en: "Bike", fa: "دوچرخه"),
+                                                                      duration: .init(seconds: 600))),
+    ])
+
+    static let warmUpID = UUID(uuidString: "00000000-0000-0000-0000-00000000A001")!
+    /// Warm-up (10 min, 120 s rest after) then one exercise.
+    static let warmUpDay = PlanDay(name: "Legs", blocks: [
+        PlanBlock(id: warmUpID, kind: .activity, activity: Activity(title: .init(en: "Elliptical", fa: "الپتیکال"),
+                                                                    duration: .init(seconds: 600), restAfter: .seconds(120))),
+        .single(fly),
     ])
 
     static func engine(clock: ManualClock = ManualClock(), device: String = "phone",

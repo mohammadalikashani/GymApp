@@ -108,6 +108,7 @@ struct SessionDetailView: View {
                     row(s.t("Total"), s.calendar.duration(state.totalSeconds(now: end)))
                     row(s.t("Work"), s.calendar.duration(state.workSeconds(now: end)))
                     row(s.t("Rest"), s.calendar.duration(state.restSeconds(now: end)))
+                    row(s.t("Warm-up / cardio"), s.calendar.duration(state.activitySeconds(now: end)))
                 }
             }
             let grouped = Dictionary(grouping: logs, by: \.plannedExerciseID)
