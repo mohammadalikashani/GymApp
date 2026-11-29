@@ -27,7 +27,7 @@ Items marked **[verify]** are platform behaviours I couldn't check on this machi
 | Device | OS | What it means for the app |
 |---|---|---|
 | iPhone 13 | iOS 27.2.1 | **No Dynamic Island**: Live Activity shows on the Lock Screen and in banners only. **No Apple Intelligence**: the on-device Foundation Models option for PDF parsing is dropped. |
-| Apple Watch SE (2nd gen) 44 mm | watchOS 26.0.2 (updating) | **No Always-On display**, so there's no wrist-down rendering path to design for. Heart rate is available. Haptics are fine. |
+| Apple Watch SE (2nd gen) 44 mm | watchOS 26.6.1 (latest it receives: no watchOS 27 for this model) | **No Always-On display**, so there's no wrist-down rendering path to design for. Heart rate is available. Haptics are fine. |
 
 **Deployment targets: iOS 26.0, watchOS 26.0.** Every API this plan uses is available at those versions. If you'd rather set iOS 27, nothing changes.
 
@@ -484,7 +484,7 @@ This is your scenario from §18 turned into a checklist, run on device at the en
 
 | Question | Answer (2026-11-28) | Effect |
 |---|---|---|
-| Devices | iPhone 13 (iOS 27.2.1), Watch SE 2nd gen (watchOS 26 → updating) | Targets iOS 26 / watchOS 26. No Dynamic Island, Always-On, or Apple Intelligence (§1.1). |
+| Devices | iPhone 13 (iOS 27.2.1), Watch SE 2nd gen (watchOS 26.6.1) | Targets iOS 26 / watchOS 26. No Dynamic Island, Always-On, or Apple Intelligence (§1.1). |
 | Paid developer account | No | 7-day re-install. No CloudKit. Google Drive backup instead (§15). |
 | Trainer PDF | Provided in `local/` (private, git-ignored) | Hybrid text-layer + OCR strategy (§7.1). |
 | Exercise media | Seed from the public-domain *free-exercise-db* (Unlicense: two photos per exercise, played as a start↔end loop). You replace them with your own GIFs/videos over time. | Library is pre-filled for the plan's exercises. Media is committed only if public domain. |
