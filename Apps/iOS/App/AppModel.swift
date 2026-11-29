@@ -86,8 +86,13 @@ final class AppModel {
             let all = try repository.exercisesByID()
             let missing = Set(bundle.plan.days.flatMap { $0.blocks.flatMap { $0.exercises.map(\.exerciseID) } }).subtracting(all.keys)
             guard missing.isEmpty else { return .unknownExercises(missing.count) }
-            if try repository.plan(id: bundle.plan.id) != nil { bundle.plan.id = UUID() }
-            bundle.plan.status = .draft
+            if let existing = try repository.plan(id: bundle.plan.id) {
+                // Re-importing the same plan updates it in place. Past workouts keep their own snapshot.
+                bundle.plan.status = existing.status
+                bundle.plan.createdAt = existing.createdAt
+            } else {
+                bundle.plan.status = .draft
+            }
             try repository.save(bundle.plan)
             if activate { try repository.activate(planID: bundle.plan.id) }
             dataChanged()

@@ -44,7 +44,7 @@ struct ExerciseListSheet: View {
         let isCurrent = model.currentStep?.ref.plannedExerciseID == pe.id
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(verbatim: ex?.name.resolved(s.language) ?? "—")
+                Text(verbatim: s.displayName(pe, ex))
                     .font(.headline)
                     .strikethrough(skipped)
                     .foregroundStyle(isCurrent ? Theme.accent : .primary)

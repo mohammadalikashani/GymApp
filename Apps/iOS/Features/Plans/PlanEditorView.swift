@@ -119,11 +119,7 @@ struct DayEditorView: View {
                     Text(verbatim: block.kind == .superset ? s.t("Superset") : s.t("Circuit")).font(.caption.bold()).foregroundStyle(Theme.accent)
                 }
                 ForEach(block.exercises) { pe in
-                    HStack {
-                        Text(verbatim: exercises[pe.exerciseID]?.name.resolved(s.language) ?? "?")
-                        Spacer()
-                        Text(verbatim: s.planSummary(pe)).font(.caption).foregroundStyle(.secondary)
-                    }
+                    PlannedExerciseRow(planned: pe, exercise: exercises[pe.exerciseID])
                 }
             }
         }
@@ -181,6 +177,8 @@ struct PlannedExerciseEditor: View {
     @State private var tempoText = ""
 
     var body: some View {
+        TextField(s.t("Name as the trainer wrote it"), text: Binding(get: { planned.title ?? "" },
+                                                                    set: { planned.title = $0.isEmpty ? nil : $0 }), axis: .vertical)
         Stepper(value: Binding(get: { planned.sets.count }, set: setCount), in: 1...12) {
             Text(verbatim: s.t("Sets") + ": " + s.num(planned.sets.count))
         }

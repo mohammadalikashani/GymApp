@@ -118,6 +118,8 @@ public struct PlanBlock: Codable, Hashable, Sendable, Identifiable {
 public struct PlannedExercise: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
     public var exerciseID: UUID
+    /// The name exactly as the trainer wrote it (e.g. "پرس بالاسینه دمبل (نیمکت ۴۵ درجه)"). Shown instead of the library name.
+    public var title: String?
     public var sets: [PlannedSet]
     public var tempo: Tempo?
     public var notes: String
@@ -126,6 +128,7 @@ public struct PlannedExercise: Codable, Hashable, Sendable, Identifiable {
     public init(
         id: UUID = UUID(),
         exerciseID: UUID,
+        title: String? = nil,
         sets: [PlannedSet],
         tempo: Tempo? = nil,
         notes: String = "",
@@ -133,6 +136,7 @@ public struct PlannedExercise: Codable, Hashable, Sendable, Identifiable {
     ) {
         self.id = id
         self.exerciseID = exerciseID
+        self.title = title
         self.sets = sets
         self.tempo = tempo
         self.notes = notes

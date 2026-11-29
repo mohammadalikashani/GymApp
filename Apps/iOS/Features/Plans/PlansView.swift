@@ -162,14 +162,31 @@ struct PlanDetailView: View {
                         .font(.caption.bold()).foregroundStyle(Theme.accent)
                 }
                 ForEach(block.exercises) { pe in
-                    HStack {
-                        Text(verbatim: exercises[pe.exerciseID]?.name.resolved(s.language) ?? "?")
-                        Spacer()
-                        Text(verbatim: s.planSummary(pe)).font(.subheadline).foregroundStyle(.secondary)
-                    }
+                    PlannedExerciseRow(planned: pe, exercise: exercises[pe.exerciseID])
                 }
             }
         }
+    }
+}
+
+/// Trainer's title + "3 × 12–15 · TUT 1-0-2 · Rest 45 s".
+struct PlannedExerciseRow: View {
+    @Environment(AppSettings.self) private var s
+    let planned: PlannedExercise
+    let exercise: Exercise?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: s.displayName(planned, exercise)).font(.body.weight(.semibold))
+            let rest = planned.sets.last.map { s.restText($0.restAfter) }
+            Text(verbatim: [s.planSummary(planned), planned.tempo.map { "TUT " + s.tempoShort($0) }, rest]
+                .compactMap { $0 }.joined(separator: "  ·  "))
+                .font(.subheadline).foregroundStyle(.secondary)
+            if !planned.notes.isEmpty {
+                Text(verbatim: planned.notes).font(.caption).foregroundStyle(Theme.warning)
+            }
+        }
+        .padding(.vertical, 2)
     }
 }
 

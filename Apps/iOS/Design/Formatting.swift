@@ -69,6 +69,38 @@ extension AppSettings {
     func muscleText(_ m: MuscleGroup) -> String { t("muscle." + m.rawValue) }
     func equipmentText(_ e: Equipment) -> String { t("equipment." + e.rawValue) }
 
+    /// The trainer's wording when present, else the library name in the current language.
+    func displayName(_ pe: PlannedExercise?, _ ex: Exercise?) -> String {
+        if let title = pe?.title, !title.isEmpty { return title }
+        return ex?.name.resolved(language) ?? "—"
+    }
+
+    /// Short rest for compact cells: "45s" / "45–60s" / "—".
+    func restShort(_ r: RestPrescription) -> String {
+        switch r {
+        case .range(let range):
+            return range.isExact ? t("%@ s", num(range.minSeconds)) : t("%@–%@ s", num(range.minSeconds), num(range.maxSeconds))
+        case .none: return "0"
+        case .unspecified: return "—"
+        }
+    }
+
+    /// Short target for compact cells: "12–15" / "12" / "30 s" / "Failure" / "?".
+    func targetShort(_ t: RepTarget) -> String {
+        switch t {
+        case .exact(let n): return num(n)
+        case .range(let lo, let hi): return "\(num(lo))–\(num(hi))"
+        case .duration(let r): return durationRangeText(r)
+        case .failure: return self.t("Failure")
+        case .unspecified: return "؟"
+        }
+    }
+
+    func tempoShort(_ tempo: Tempo?) -> String {
+        guard let tempo else { return "—" }
+        return language == .persian ? PersianText.persianDigits(tempo.description) : tempo.description
+    }
+
     /// Compact plan summary for a planned exercise: "3 × 12–15 reps".
     func planSummary(_ pe: PlannedExercise) -> String {
         let working = pe.sets.filter { $0.kind != .warmup }

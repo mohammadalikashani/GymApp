@@ -2,7 +2,8 @@ import SwiftUI
 import GymDomain
 import GymCore
 
-/// The in-gym screen: one-handed, glanceable, minimal navigation.
+/// The in-gym screen. Designed for one hand and a tired brain:
+/// what to do (title + Set/Reps/TUT/Rest) at the top, what you did (weight/reps + Complete) pinned under the thumb.
 struct ActiveWorkoutView: View {
     @Environment(AppModel.self) private var app
     @Environment(AppSettings.self) private var s
@@ -19,8 +20,10 @@ struct ActiveWorkoutView: View {
             Group {
                 if let summary = model.summary {
                     WorkoutSummaryView(summary: summary, title: model.session.daySnapshot.name) { model.close() }
+                } else if let step = model.currentStep {
+                    workout(step)
                 } else {
-                    content
+                    allDone
                 }
             }
             .background(Theme.background.ignoresSafeArea())
@@ -35,7 +38,7 @@ struct ActiveWorkoutView: View {
         }
         .sheet(item: $editingField) { field in
             NumericEntrySheet(field: field, initial: initialValue(field)) { value in apply(value, to: field) }
-                .presentationDetents([.height(420)])
+                .presentationDetents([.height(440)])
         }
         .confirmationDialog(s.t("Finish workout?"), isPresented: $showFinishConfirm, titleVisibility: .visible) {
             Button(s.t("Finish and save")) { model.finish() }
@@ -45,6 +48,128 @@ struct ActiveWorkoutView: View {
             let p = model.state.progress
             Text(verbatim: s.t("%@ of %@ sets done", s.num(p.setsCompleted), s.num(p.setsTotal)))
         }
+    }
+
+    // MARK: Layout
+
+    private func workout(_ step: WorkoutSequence.Step) -> some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                ProgressHeader(model: model)
+                TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                    if let rest = model.state.currentRest(now: model.now) {
+                        RestCard(rest: rest, model: model)
+                    }
+                }
+                exerciseHeader(step)
+                PrescriptionStrip(step: step, model: model)
+                PreviousPerformanceView(history: model.previous(step.exerciseID))
+                trainerNotes(step)
+                suggestionView(step)
+                if let next = model.nextStep { NextUpLine(step: next, model: model) }
+            }
+            .padding(.horizontal, Theme.gutter)
+            .padding(.bottom, 12)
+        }
+        .scrollIndicators(.hidden)
+        .safeAreaInset(edge: .bottom) { controls(step) }
+    }
+
+    private func exerciseHeader(_ step: WorkoutSequence.Step) -> some View {
+        let ex = model.exercise(step.exerciseID)
+        let pe = model.plannedExercise(step.ref.plannedExerciseID)
+        let block = model.state.sequence.block(containing: step.ref.plannedExerciseID)
+        return Button { showDemo = true } label: {
+            HStack(alignment: .top, spacing: 12) {
+                ExerciseDemoView(asset: ex?.mediaIDs.first.flatMap { try? app.repository.media(id: $0) },
+                                 locator: app.locator, contentMode: .fill)
+                    .frame(width: 84, height: 84)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                VStack(alignment: .leading, spacing: 4) {
+                    if let block, block.kind == .superset || block.kind == .circuit {
+                        Text(verbatim: block.kind == .superset ? s.t("Superset") : s.t("Circuit"))
+                            .font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
+                    }
+                    Text(verbatim: s.displayName(pe, ex))
+                        .font(.title3.weight(.bold))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let ex, pe?.title != nil {
+                        Text(verbatim: ex.name.resolved(s.language == .persian ? .english : .persian))
+                            .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(s.t("Show demonstration"))
+    }
+
+    @ViewBuilder
+    private func trainerNotes(_ step: WorkoutSequence.Step) -> some View {
+        let pe = model.plannedExercise(step.ref.plannedExerciseID)
+        let block = model.state.sequence.block(containing: step.ref.plannedExerciseID)
+        let notes = [pe?.notes, block?.notes].compactMap { $0 }.filter { !$0.isEmpty }
+        if !notes.isEmpty {
+            Label { Text(verbatim: notes.joined(separator: "\n")) } icon: { Image(systemName: "exclamationmark.bubble.fill") }
+                .font(.subheadline).foregroundStyle(Theme.warning)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private func suggestionView(_ step: WorkoutSequence.Step) -> some View {
+        switch model.suggestion(for: step) {
+        case .increase(_, let to):
+            Label(s.t("Suggestion: try %@", s.weightText(to)), systemImage: "arrow.up.right")
+                .font(.footnote.weight(.semibold)).foregroundStyle(Theme.suggestion)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        case .keep, .none:
+            EmptyView()
+        }
+    }
+
+    /// Pinned bottom controls: weight + reps (or seconds) and the big Complete button.
+    private func controls(_ step: WorkoutSequence.Step) -> some View {
+        let timed = step.plannedSet.target.isTimeBased
+        return VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                NumberBox(title: s.t("Weight"), unit: s.t("kg"),
+                          value: model.draftWeight.map(s.dec),
+                          placeholder: s.t("Tap to enter"),
+                          onTap: { editingField = .weight },
+                          onMinus: { model.draftWeight = max(0, (model.draftWeight ?? 0) - model.weightIncrement) },
+                          onPlus: { model.draftWeight = (model.draftWeight ?? 0) + model.weightIncrement })
+                if timed {
+                    NumberBox(title: s.t("Seconds"), unit: s.t("s"), value: model.draftDuration.map(s.num),
+                              placeholder: s.t("Tap to enter"),
+                              onTap: { editingField = .duration },
+                              onMinus: { model.draftDuration = max(0, (model.draftDuration ?? 0) - 5) },
+                              onPlus: { model.draftDuration = (model.draftDuration ?? 0) + 5 })
+                } else {
+                    NumberBox(title: s.t("Reps"), unit: s.t("reps"), value: model.draftReps.map(s.num),
+                              placeholder: s.t("Tap to enter"),
+                              onTap: { editingField = .reps },
+                              onMinus: { model.draftReps = max(0, (model.draftReps ?? 0) - 1) },
+                              onPlus: { model.draftReps = (model.draftReps ?? 0) + 1 })
+                }
+            }
+            Button {
+                completeTick += 1
+                withAnimation(.snappy) { model.completeSet() }
+            } label: {
+                let pos = model.setPosition(step)
+                Label(s.t("Complete set %@", s.num(pos.index)), systemImage: "checkmark")
+            }
+            .buttonStyle(BigButtonStyle(height: 66))
+            .disabled(model.state.status == .paused)
+        }
+        .padding(.horizontal, Theme.gutter)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .background(Theme.background.shadow(.drop(color: .black.opacity(0.35), radius: 12, y: -4)))
     }
 
     // MARK: Toolbar
@@ -57,9 +182,8 @@ struct ActiveWorkoutView: View {
         }
         ToolbarItem(placement: .principal) {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let now = model.now
                 VStack(spacing: 0) {
-                    Text(verbatim: s.calendar.duration(model.state.totalSeconds(now: now)))
+                    Text(verbatim: s.calendar.duration(model.state.totalSeconds(now: model.now)))
                         .font(.headline.monospacedDigit())
                     Text(verbatim: model.state.status == .paused ? s.t("Paused") : s.t("Total"))
                         .font(.caption2).foregroundStyle(model.state.status == .paused ? Theme.warning : .secondary)
@@ -68,158 +192,20 @@ struct ActiveWorkoutView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
+                Button(s.t("All exercises"), systemImage: "list.bullet") { showExerciseList = true }
+                Menu(s.t("Start rest"), systemImage: "timer") {
+                    ForEach(s.restPresets, id: \.self) { sec in Button(s.seconds(sec)) { model.startRest(seconds: sec) } }
+                }
+                Button(s.t("Skip exercise"), systemImage: "forward.end") { withAnimation { model.skipExercise() } }
+                Divider()
                 if model.state.status == .paused {
                     Button(s.t("Resume"), systemImage: "play.fill") { model.resume() }
                 } else {
                     Button(s.t("Pause"), systemImage: "pause.fill") { model.pause() }
                 }
-                Button(s.t("All exercises"), systemImage: "list.bullet") { showExerciseList = true }
                 Button(s.t("Finish workout"), systemImage: "flag.checkered") { showFinishConfirm = true }
             } label: { Image(systemName: "ellipsis.circle").font(.title3) }
         }
-    }
-
-    // MARK: Main content
-
-    @ViewBuilder
-    private var content: some View {
-        if let step = model.currentStep {
-            ScrollView {
-                VStack(spacing: 14) {
-                    ProgressHeader(model: model)
-                    currentExerciseCard(step)
-                    TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                        if let rest = model.state.currentRest(now: model.now) {
-                            RestPanel(rest: rest, model: model)
-                        } else {
-                            inputPanel(step)
-                        }
-                    }
-                    secondaryActions
-                    if let next = model.nextStep { NextUpCard(step: next, model: model) }
-                }
-                .padding(.horizontal, Theme.gutter)
-                .padding(.bottom, 24)
-            }
-            .scrollIndicators(.hidden)
-        } else {
-            allDone
-        }
-    }
-
-    private func currentExerciseCard(_ step: WorkoutSequence.Step) -> some View {
-        let ex = model.exercise(step.exerciseID)
-        let pe = model.plannedExercise(step.ref.plannedExerciseID)
-        let pos = model.setPosition(step)
-        let block = model.state.sequence.block(containing: step.ref.plannedExerciseID)
-        return VStack(alignment: .leading, spacing: 12) {
-            Button { showDemo = true } label: {
-                ExerciseDemoView(asset: ex?.mediaIDs.first.flatMap { try? app.repository.media(id: $0) }, locator: app.locator)
-                    .frame(height: 220)
-                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .padding(8).background(.ultraThinMaterial, in: Circle()).padding(8)
-                    }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(s.t("Show demonstration"))
-
-            VStack(alignment: .leading, spacing: 2) {
-                if block?.kind == .superset || block?.kind == .circuit {
-                    Text(verbatim: block?.kind == .superset ? s.t("Superset") : s.t("Circuit"))
-                        .font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
-                }
-                Text(verbatim: ex?.name.resolved(s.language) ?? "—")
-                    .font(.title2.weight(.bold))
-                let other = ex?.name.resolved(s.language == .persian ? .english : .persian)
-                if let other, other != ex?.name.resolved(s.language) {
-                    Text(verbatim: other).font(.subheadline).foregroundStyle(.secondary)
-                }
-            }
-
-            FlowRow {
-                Pill(text: s.t("Set %@ of %@", s.num(pos.index), s.num(pos.total)), systemImage: "number", tint: Theme.accent)
-                if step.plannedSet.kind != .working { Pill(text: s.setKindText(step.plannedSet.kind), tint: Theme.warning) }
-                Pill(text: s.repTargetText(step.plannedSet.target), systemImage: "target", tint: .primary)
-                if let tempo = pe?.tempo { Pill(text: s.tempoText(tempo), systemImage: "metronome", tint: .secondary) }
-                Pill(text: s.restText(step.plannedSet.restAfter), systemImage: "timer", tint: Theme.rest)
-            }
-
-            PreviousPerformanceView(history: model.previous(step.exerciseID))
-            suggestionView(step)
-
-            if let notes = pe?.notes, !notes.isEmpty {
-                Label { Text(verbatim: notes) } icon: { Image(systemName: "note.text") }
-                    .font(.subheadline).foregroundStyle(.secondary)
-            }
-        }
-        .padding(14)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-    }
-
-    @ViewBuilder
-    private func suggestionView(_ step: WorkoutSequence.Step) -> some View {
-        switch model.suggestion(for: step) {
-        case .increase(_, let to):
-            Label(s.t("Suggestion: try %@", s.weightText(to)), systemImage: "arrow.up.right")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.suggestion)
-        case .keep(let kg):
-            Label(s.t("Suggestion: stay at %@", s.weightText(kg)), systemImage: "equal")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.suggestion)
-        case .none:
-            EmptyView()
-        }
-    }
-
-    private func inputPanel(_ step: WorkoutSequence.Step) -> some View {
-        let timed = step.plannedSet.target.isTimeBased
-        return VStack(spacing: 12) {
-            HStack(spacing: 10) {
-                ValueStepper(title: s.t("Weight"), valueText: model.draftWeight.map(s.dec) ?? "—", unit: s.t("kg"),
-                             onMinus: { model.draftWeight = max(0, (model.draftWeight ?? 0) - model.weightIncrement) },
-                             onPlus: { model.draftWeight = (model.draftWeight ?? 0) + model.weightIncrement },
-                             onTapValue: { editingField = .weight })
-                if timed {
-                    ValueStepper(title: s.t("Seconds"), valueText: model.draftDuration.map(s.num) ?? "—", unit: s.t("s"),
-                                 onMinus: { model.draftDuration = max(0, (model.draftDuration ?? 0) - 5) },
-                                 onPlus: { model.draftDuration = (model.draftDuration ?? 0) + 5 },
-                                 onTapValue: { editingField = .duration })
-                } else {
-                    ValueStepper(title: s.t("Reps"), valueText: model.draftReps.map(s.num) ?? "—", unit: s.t("reps"),
-                                 onMinus: { model.draftReps = max(0, (model.draftReps ?? 0) - 1) },
-                                 onPlus: { model.draftReps = (model.draftReps ?? 0) + 1 },
-                                 onTapValue: { editingField = .reps })
-                }
-            }
-            Button {
-                completeTick += 1
-                withAnimation(.snappy) { model.completeSet() }
-            } label: {
-                Label(s.t("Complete set"), systemImage: "checkmark")
-            }
-            .buttonStyle(BigButtonStyle(height: 72))
-            .disabled(model.state.status == .paused)
-        }
-    }
-
-    private var secondaryActions: some View {
-        HStack(spacing: 10) {
-            Menu {
-                ForEach(s.restPresets, id: \.self) { sec in
-                    Button(s.seconds(sec)) { model.startRest(seconds: sec) }
-                }
-            } label: {
-                Label(s.t("Start rest"), systemImage: "timer")
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            Button { withAnimation { model.skipExercise() } } label: {
-                Label(s.t("Skip exercise"), systemImage: "forward.end")
-            }
-            .buttonStyle(TonalButtonStyle(tint: Theme.warning))
-        }
-        .font(.headline)
     }
 
     private var allDone: some View {
@@ -262,13 +248,135 @@ enum NumericField: String, Identifiable {
 
 // MARK: - Pieces
 
+/// Four labelled cells: Set · Reps · TUT · Rest — the whole prescription at a glance.
+struct PrescriptionStrip: View {
+    @Environment(AppSettings.self) private var s
+    let step: WorkoutSequence.Step
+    let model: ActiveWorkoutModel
+
+    var body: some View {
+        let pos = model.setPosition(step)
+        let pe = model.plannedExercise(step.ref.plannedExerciseID)
+        let rest = model.state.sequence.restSeconds(after: step.ref, policy: s.restRangePolicy) == 0 && !step.endsRound
+            ? s.t("Next move") : s.restShort(step.plannedSet.restAfter)
+        HStack(spacing: 8) {
+            cell(s.t("Set"), "\(s.num(pos.index))/\(s.num(pos.total))", Theme.accent)
+            cell(s.t("Reps"), s.targetShort(step.plannedSet.target), .primary)
+            cell("TUT", s.tempoShort(pe?.tempo), .primary)
+            cell(s.t("Rest"), rest, Theme.rest)
+        }
+        if step.plannedSet.kind != .working {
+            Text(verbatim: s.setKindText(step.plannedSet.kind)).font(.caption.bold()).foregroundStyle(Theme.warning)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func cell(_ label: String, _ value: String, _ tint: Color) -> some View {
+        VStack(spacing: 4) {
+            Text(verbatim: label).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+            Text(verbatim: value)
+                .font(.headline.monospacedDigit()).foregroundStyle(tint)
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, minHeight: 58)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+/// Big tappable number with small − / + on the sides.
+struct NumberBox: View {
+    let title: String
+    let unit: String
+    let value: String?
+    let placeholder: String
+    let onTap: () -> Void
+    let onMinus: () -> Void
+    let onPlus: () -> Void
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(verbatim: title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            HStack(spacing: 4) {
+                small("minus", onMinus)
+                Button(action: onTap) {
+                    VStack(spacing: 0) {
+                        if let value {
+                            Text(verbatim: value)
+                                .font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit()
+                                .lineLimit(1).minimumScaleFactor(0.5)
+                            Text(verbatim: unit).font(.caption2).foregroundStyle(.secondary)
+                        } else {
+                            Text(verbatim: placeholder).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                                .multilineTextAlignment(.center).frame(minHeight: 50)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                small("plus", onPlus)
+            }
+        }
+        .padding(.vertical, 8).padding(.horizontal, 6)
+        .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func small(_ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.headline.weight(.bold))
+                .frame(width: 40, height: 40).background(Theme.surface, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: value)
+    }
+}
+
+/// Compact rest timer shown at the top while resting. Inputs stay usable underneath.
+struct RestCard: View {
+    @Environment(AppSettings.self) private var s
+    let rest: SessionState.RestStatus
+    let model: ActiveWorkoutModel
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ZStack {
+                Circle().stroke(Theme.rest.opacity(0.2), lineWidth: 8)
+                Circle()
+                    .trim(from: 0, to: rest.totalSeconds > 0 ? rest.remainingSeconds / Double(rest.totalSeconds) : 0)
+                    .stroke(Theme.rest, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text(verbatim: s.calendar.duration(rest.remainingSeconds.rounded(.up)))
+                    .font(.system(size: 26, weight: .bold, design: .rounded)).monospacedDigit()
+                    .environment(\.layoutDirection, .leftToRight)
+            }
+            .frame(width: 104, height: 104)
+            VStack(spacing: 8) {
+                Text(verbatim: rest.isPaused ? s.t("Paused") : s.t("Rest"))
+                    .font(.headline).foregroundStyle(rest.isPaused ? Theme.warning : Theme.rest)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 8) {
+                    Button { model.extendRest(15) } label: { Text(verbatim: "+" + s.num(15)) }
+                        .buttonStyle(TonalButtonStyle(tint: Theme.rest, height: 44))
+                    Button { model.extendRest(30) } label: { Text(verbatim: "+" + s.num(30)) }
+                        .buttonStyle(TonalButtonStyle(tint: Theme.rest, height: 44))
+                }
+                Button { withAnimation { model.skipRest() } } label: { Label(s.t("Skip rest"), systemImage: "forward.fill") }
+                    .buttonStyle(BigButtonStyle(color: Theme.rest, ink: .black, height: 44))
+            }
+        }
+        .padding(12)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Theme.corner, style: .continuous).stroke(Theme.rest.opacity(0.5), lineWidth: 1.5))
+    }
+}
+
 struct ProgressHeader: View {
     @Environment(AppSettings.self) private var s
     let model: ActiveWorkoutModel
 
     var body: some View {
         let p = model.state.progress
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             ProgressView(value: p.fraction).tint(Theme.accent)
             HStack {
                 Text(verbatim: s.t("%@/%@ exercises", s.num(p.exercisesCompleted + p.exercisesSkipped), s.num(p.exercisesTotal)))
@@ -286,86 +394,40 @@ struct PreviousPerformanceView: View {
     let history: [PastPerformance]
 
     var body: some View {
-        if history.isEmpty {
-            Text(verbatim: s.t("First time — no previous data")).font(.footnote).foregroundStyle(.secondary)
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(history.enumerated()), id: \.offset) { i, perf in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(verbatim: i == 0 ? s.t("Last") : s.calendar.mediumDate(perf.date))
-                            .font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                            .frame(minWidth: 44, alignment: .leading)
-                        Text(verbatim: perf.sets.filter { $0.status == .completed }.map { s.resultText($0.result) }.joined(separator: "  ·  "))
-                            .font(.subheadline.monospacedDigit())
-                            .lineLimit(2)
-                    }
+        VStack(alignment: .leading, spacing: 6) {
+            if history.isEmpty {
+                Text(verbatim: s.t("First time — no previous data")).font(.footnote).foregroundStyle(.secondary)
+            }
+            ForEach(Array(history.enumerated()), id: \.offset) { i, perf in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(verbatim: i == 0 ? s.t("Last") : s.calendar.mediumDate(perf.date))
+                        .font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                        .frame(minWidth: 52, alignment: .leading)
+                    Text(verbatim: perf.sets.filter { $0.status == .completed }.map { s.resultText($0.result) }.joined(separator: "  ·  "))
+                        .font(.subheadline.monospacedDigit()).lineLimit(2)
                 }
             }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
-struct RestPanel: View {
-    @Environment(AppSettings.self) private var s
-    let rest: SessionState.RestStatus
-    let model: ActiveWorkoutModel
-
-    var body: some View {
-        VStack(spacing: 14) {
-            ZStack {
-                Circle().stroke(Theme.rest.opacity(0.18), lineWidth: 14)
-                Circle()
-                    .trim(from: 0, to: rest.totalSeconds > 0 ? rest.remainingSeconds / Double(rest.totalSeconds) : 0)
-                    .stroke(Theme.rest, style: StrokeStyle(lineWidth: 14, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 0.25), value: rest.remainingSeconds)
-                VStack(spacing: 2) {
-                    Text(verbatim: s.t("Rest")).font(.headline).foregroundStyle(Theme.rest)
-                    Text(verbatim: s.calendar.duration(rest.remainingSeconds.rounded(.up)))
-                        .font(.system(size: 64, weight: .bold, design: .rounded)).monospacedDigit()
-                    if rest.isPaused { Text(verbatim: s.t("Paused")).font(.caption).foregroundStyle(Theme.warning) }
-                }
-            }
-            .frame(width: 230, height: 230)
-            .environment(\.layoutDirection, .leftToRight)
-
-            HStack(spacing: 10) {
-                Button { model.extendRest(15) } label: { Text(verbatim: "+" + s.seconds(15)) }
-                    .buttonStyle(TonalButtonStyle(tint: Theme.rest, height: 60))
-                Button { model.extendRest(30) } label: { Text(verbatim: "+" + s.seconds(30)) }
-                    .buttonStyle(TonalButtonStyle(tint: Theme.rest, height: 60))
-            }
-            Button { withAnimation { model.skipRest() } } label: { Label(s.t("Skip rest"), systemImage: "forward.fill") }
-                .buttonStyle(BigButtonStyle(color: Theme.rest, ink: .black, height: 64))
-        }
-        .padding(16)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
-    }
-}
-
-struct NextUpCard: View {
-    @Environment(AppModel.self) private var app
+struct NextUpLine: View {
     @Environment(AppSettings.self) private var s
     let step: WorkoutSequence.Step
     let model: ActiveWorkoutModel
 
     var body: some View {
-        let ex = model.exercise(step.exerciseID)
         let pe = model.plannedExercise(step.ref.plannedExerciseID)
-        HStack(spacing: 12) {
-            ExerciseThumbnail(asset: ex?.mediaIDs.first.flatMap { try? app.repository.media(id: $0) }, locator: app.locator, size: 56)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: s.t("Next")).font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                Text(verbatim: ex?.name.resolved(s.language) ?? "—").font(.headline).lineLimit(1)
-                if let pe { Text(verbatim: s.planSummary(pe)).font(.subheadline).foregroundStyle(.secondary) }
-            }
-            Spacer()
+        HStack(spacing: 6) {
+            Text(verbatim: s.t("Next")).font(.caption.weight(.bold)).foregroundStyle(.secondary)
+            Text(verbatim: s.displayName(pe, model.exercise(step.exerciseID))).font(.footnote).lineLimit(1)
+            Spacer(minLength: 4)
+            if let pe { Text(verbatim: s.planSummary(pe)).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
         }
-        .padding(12)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.corner, style: .continuous))
+        .padding(.horizontal, 4)
     }
 }
 

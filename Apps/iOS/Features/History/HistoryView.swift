@@ -113,7 +113,7 @@ struct SessionDetailView: View {
             let grouped = Dictionary(grouping: logs, by: \.plannedExerciseID)
             ForEach(session.daySnapshot.blocks.flatMap(\.exercises)) { pe in
                 if let sets = grouped[pe.id]?.sorted(by: { $0.setIndex < $1.setIndex }) {
-                    Section(exercises[pe.exerciseID]?.name.resolved(s.language) ?? "?") {
+                    Section(s.displayName(pe, exercises[pe.exerciseID])) {
                         ForEach(sets) { log in
                             HStack {
                                 Text(verbatim: s.t("Set %@", s.num(log.setIndex + 1))).foregroundStyle(.secondary)
