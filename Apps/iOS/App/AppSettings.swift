@@ -21,6 +21,7 @@ final class AppSettings {
     var restPresets: [Int] { didSet { defaults.set(restPresets, forKey: "restPresets") } }
     var restEndNotifications: Bool { didSet { defaults.set(restEndNotifications, forKey: "restEndNotifications") } }
     var showSuggestions: Bool { didSet { defaults.set(showSuggestions, forKey: "showSuggestions") } }
+    var saveWorkoutsToHealth: Bool { didSet { defaults.set(saveWorkoutsToHealth, forKey: "saveWorkoutsToHealth") } }
 
     private(set) var calendar: AppCalendar
 
@@ -36,6 +37,7 @@ final class AppSettings {
         restPresets = defaults.array(forKey: "restPresets") as? [Int] ?? [30, 45, 60, 90, 120]
         restEndNotifications = defaults.object(forKey: "restEndNotifications") as? Bool ?? true
         showSuggestions = defaults.object(forKey: "showSuggestions") as? Bool ?? true
+        saveWorkoutsToHealth = defaults.object(forKey: "saveWorkoutsToHealth") as? Bool ?? true
         calendar = AppCalendar(language: lang)
     }
 

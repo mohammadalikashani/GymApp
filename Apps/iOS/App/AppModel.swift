@@ -16,6 +16,7 @@ final class AppModel {
     let deviceID: String
 
     var activeWorkout: ActiveWorkoutModel?
+    private(set) var watch: WatchSync?
     var isWorkoutPresented = false
     /// Bumped after any data change so list screens reload.
     private(set) var dataVersion = 0
@@ -62,6 +63,7 @@ final class AppModel {
 
     /// First-launch seeding and crash/reboot recovery.
     func bootstrap() {
+        if watch == nil { watch = WatchSync(app: self) }
         perform {
             if let url = Bundle.main.url(forResource: "library", withExtension: "json", subdirectory: "SeedLibrary") {
                 try repository.importSeed(SeedLibrary(libraryJSON: Data(contentsOf: url)))
@@ -72,7 +74,10 @@ final class AppModel {
         }
     }
 
-    func dataChanged() { dataVersion += 1 }
+    func dataChanged() {
+        dataVersion += 1
+        watch?.scheduleBundle()
+    }
 
     func deleteWorkout(id: UUID) {
         perform { try repository.deleteSession(id: id) }

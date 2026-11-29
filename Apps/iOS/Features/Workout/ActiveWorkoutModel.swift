@@ -4,6 +4,7 @@ import UserNotifications
 import GymDomain
 import GymCore
 import GymPersistence
+import GymSync
 
 struct WorkoutSummary {
     var totalSeconds: TimeInterval
@@ -162,6 +163,23 @@ final class ActiveWorkoutModel {
         close()
     }
 
+    /// Events from the watch, merged into the live workout.
+    func merge(_ events: [SessionEvent]) {
+        guard !engine.merge(events).isEmpty else { return }
+        refreshDraft()
+        rescheduleRestAlerts()
+        if state.status == .finished || state.status == .abandoned {
+            // Finished on the watch: history was written by the sync layer; just close this screen.
+            if let s = try? app.repository.session(id: session.id) { session = s }
+            restWatcher?.cancel()
+            RestNotifier.cancel()
+            LiveActivityController.end()
+            app.workoutEnded()
+        } else {
+            LiveActivityController.update(self)
+        }
+    }
+
     func close() {
         restWatcher?.cancel()
         RestNotifier.cancel()
@@ -181,6 +199,7 @@ final class ActiveWorkoutModel {
     private func commit(_ events: [SessionEvent]) throws {
         guard !events.isEmpty else { return }
         try app.repository.append(events)       // persisted first
+        app.watch?.send(SessionSyncBatch(session: session, events: events))
         refreshDraft()
         rescheduleRestAlerts()
         if state.status == .finished || state.status == .abandoned {

@@ -226,3 +226,11 @@
 "Data" = "داده‌ها";
 "Plans and exercises are kept. A workout in progress is kept." = "برنامه‌ها و حرکات حذف نمی‌شوند. تمرین در جریان هم باقی می‌ماند.";
 "%@ workouts deleted" = "%@ تمرین حذف شد";
+"Other days" = "روزهای دیگر";
+"Open Tamrin on your iPhone to send your plan." = "برای ارسال برنامه، تمرین را روی آیفون باز کنید.";
+"Status" = "وضعیت";
+"Plan sent %@" = "برنامه ارسال شد %@";
+"Connected" = "متصل";
+"Watch app not installed" = "اپ ساعت نصب نیست";
+"Save watch workouts to Apple Health" = "ذخیره تمرین‌های ساعت در Apple Health";
+"Send plan to watch again" = "ارسال دوباره برنامه به ساعت";

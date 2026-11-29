@@ -116,3 +116,12 @@ extension AppSettings {
         return "\(num(working.count)) × " + reps.joined(separator: "/")
     }
 }
+
+import SwiftUI
+
+extension Binding {
+    /// Runs `action` after the value is set (e.g. to resend settings to the watch).
+    func onSet(_ action: @escaping () -> Void) -> Binding<Value> {
+        Binding(get: { wrappedValue }, set: { wrappedValue = $0; action() })
+    }
+}

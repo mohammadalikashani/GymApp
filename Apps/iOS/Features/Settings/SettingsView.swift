@@ -12,7 +12,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section(s.t("General")) {
-                    Picker(s.t("Language"), selection: $s.language) {
+                    Picker(s.t("Language"), selection: $s.language.onSet { app.watch?.scheduleBundle() }) {
                         Text(verbatim: "فارسی").tag(AppLanguage.persian)
                         Text(verbatim: "English").tag(AppLanguage.english)
                     }
@@ -37,6 +37,18 @@ struct SettingsView: View {
                     Text(verbatim: s.t("Rest timer"))
                 } footer: {
                     Text(verbatim: s.t("Default rest is used only when the plan does not specify one."))
+                }
+                Section {
+                    LabeledContent(s.t("Status")) {
+                        Text(verbatim: app.watch?.isWatchAppInstalled == true
+                             ? (app.watch?.lastSentAt.map { s.t("Plan sent %@", s.calendar.time($0)) } ?? s.t("Connected"))
+                             : s.t("Watch app not installed"))
+                    }
+                    Toggle(s.t("Save watch workouts to Apple Health"), isOn: $s.saveWorkoutsToHealth)
+                        .onChange(of: s.saveWorkoutsToHealth) { app.watch?.scheduleBundle() }
+                    Button(s.t("Send plan to watch again")) { app.watch?.sendBundle(force: true) }
+                } header: {
+                    Text(verbatim: "Apple Watch")
                 }
                 Section(s.t("Suggestions")) {
                     Toggle(s.t("Show weight suggestions"), isOn: $s.showSuggestions)
