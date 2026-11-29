@@ -8,6 +8,7 @@ struct HistoryView: View {
     @State private var month = Date.now
     @State private var sessions: [WorkoutSession] = []
     @State private var selectedDay: Date?
+    @State private var pendingDelete: WorkoutSession?
 
     var body: some View {
         NavigationStack {
@@ -31,10 +32,17 @@ struct HistoryView: View {
                                 }
                             }
                         }
+                        .swipeActions(edge: .trailing) {
+                            Button(role: .destructive) { pendingDelete = sess } label: { Label(s.t("Delete"), systemImage: "trash") }
+                        }
                     }
                 }
             }
             .navigationTitle(s.t("History"))
+            .confirmationDialog(s.t("Delete this workout?"), isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
+                                titleVisibility: .visible, presenting: pendingDelete) { sess in
+                Button(s.t("Delete"), role: .destructive) { app.deleteWorkout(id: sess.id) }
+            } message: { _ in Text(verbatim: s.t("This cannot be undone.")) }
             .task(id: "\(app.dataVersion)|\(month.timeIntervalSince1970)|\(s.language.rawValue)") {
                 sessions = (try? app.repository.finishedSessions(in: s.calendar.interval(.month, containing: month))) ?? []
             }
@@ -97,6 +105,8 @@ struct SessionDetailView: View {
     @State private var logs: [SetLog] = []
     @State private var exercises: [UUID: Exercise] = [:]
     @State private var state: SessionState?
+    @State private var confirmDelete = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         List {
@@ -135,6 +145,15 @@ struct SessionDetailView: View {
             }
         }
         .navigationTitle(session.daySnapshot.name)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }
+                    .accessibilityLabel(s.t("Delete"))
+            }
+        }
+        .confirmationDialog(s.t("Delete this workout?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(s.t("Delete"), role: .destructive) { app.deleteWorkout(id: session.id); dismiss() }
+        } message: { Text(verbatim: s.t("This cannot be undone.")) }
         .task {
             logs = (try? app.repository.setLogs(sessionID: session.id)) ?? []
             exercises = (try? app.repository.exercisesByID()) ?? [:]

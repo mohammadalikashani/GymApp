@@ -234,6 +234,26 @@ public final class GymRepository {
             .sorted(by: SessionEvent.canonicalOrder)
     }
 
+    /// Permanently removes a workout: its header, events and history rows. Plans and exercises are untouched.
+    /// Afterwards it no longer affects history, "last time", records, suggestions or the day rotation.
+    public func deleteSession(id: UUID) throws {
+        for r in try context.fetch(FetchDescriptor<SessionRecord>(predicate: #Predicate { $0.id == id })) { context.delete(r) }
+        for r in try context.fetch(FetchDescriptor<EventRecord>(predicate: #Predicate { $0.sessionID == id })) { context.delete(r) }
+        for r in try context.fetch(FetchDescriptor<SetLogRecord>(predicate: #Predicate { $0.sessionID == id })) { context.delete(r) }
+        try save()
+    }
+
+    /// Permanently removes every finished or abandoned workout (keeps an unfinished one so it can still be resumed).
+    /// Returns the number of workouts deleted.
+    @discardableResult
+    public func deleteAllHistory() throws -> Int {
+        let active = SessionStatus.active.rawValue, paused = SessionStatus.paused.rawValue
+        let sessions = try context.fetch(FetchDescriptor<SessionRecord>(predicate: #Predicate { $0.status != active && $0.status != paused }))
+        let ids = sessions.map(\.id)
+        for id in ids { try deleteSession(id: id) }
+        return ids.count
+    }
+
     // MARK: - Set logs (history projection)
 
     /// Replaces the history rows of a session (used when a session finishes or is re-merged).

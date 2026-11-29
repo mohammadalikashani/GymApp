@@ -3,6 +3,9 @@ import GymDomain
 
 struct SettingsView: View {
     @Environment(AppSettings.self) private var s
+    @Environment(AppModel.self) private var app
+    @State private var confirmDeleteAll = false
+    @State private var deletedMessage: String?
 
     var body: some View {
         @Bindable var s = s
@@ -39,11 +42,25 @@ struct SettingsView: View {
                     Toggle(s.t("Show weight suggestions"), isOn: $s.showSuggestions)
                 }
                 Section {
+                    Button(s.t("Delete all workout history"), role: .destructive) { confirmDeleteAll = true }
+                } header: {
+                    Text(verbatim: s.t("Data"))
+                } footer: {
+                    Text(verbatim: s.t("Plans and exercises are kept. A workout in progress is kept."))
+                }
+                Section {
                     Label(s.t("Everything works offline. Nothing leaves this phone."), systemImage: "lock.shield")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .navigationTitle(s.t("Settings"))
+            .confirmationDialog(s.t("Delete all workout history?"), isPresented: $confirmDeleteAll, titleVisibility: .visible) {
+                Button(s.t("Delete all"), role: .destructive) {
+                    let n = app.deleteAllHistory()
+                    deletedMessage = s.t("%@ workouts deleted", s.num(n))
+                }
+            } message: { Text(verbatim: s.t("This cannot be undone.")) }
+            .alert(deletedMessage ?? "", isPresented: Binding(get: { deletedMessage != nil }, set: { if !$0 { deletedMessage = nil } })) {}
         }
     }
 }

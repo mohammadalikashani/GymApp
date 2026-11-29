@@ -110,6 +110,39 @@ struct RepositoryTests {
         #expect(recent[0].sets.count == 3)
     }
 
+    @Test func deletingAWorkoutRemovesItFromHistoryAndPerformance() throws {
+        let exID = UUID()
+        let plan = samplePlan(exerciseID: exID)
+        let clock = ManualClock()
+        var ids: [UUID] = []
+        for weight in [10.0, 12.0] {
+            clock.advance(86_400)
+            var s = WorkoutSession(planID: plan.id, planDayID: plan.days[0].id, planTitle: plan.title,
+                                   daySnapshot: plan.days[0], startedAt: clock.now().wall, originDevice: .phone)
+            var e = WorkoutEngine(sessionID: s.id, deviceID: "phone", day: s.daySnapshot, clock: clock)
+            e.start(); e.completeSet(SetResult(reps: 12, weightKg: weight)); e.finish()
+            s.status = .finished; s.endedAt = clock.now().wall
+            try repo.save(s); try repo.append(e.events)
+            try repo.replaceSetLogs(sessionID: s.id, with: e.state.setLogs(sessionID: s.id))
+            ids.append(s.id)
+        }
+        try repo.deleteSession(id: ids[1])
+        #expect(try repo.finishedSessions().map(\.id) == [ids[0]])
+        #expect(try repo.events(sessionID: ids[1]).isEmpty)
+        let recent = PerformanceHistory.recent(try repo.setLogs(exerciseID: exID), exerciseID: exID)
+        #expect(recent.map(\.sessionID) == [ids[0]])
+
+        // Delete all keeps an unfinished workout.
+        let open = WorkoutSession(planID: plan.id, planDayID: plan.days[0].id, planTitle: plan.title,
+                                  daySnapshot: plan.days[0], startedAt: clock.now().wall, originDevice: .phone)
+        try repo.save(open)
+        #expect(try repo.deleteAllHistory() == 1)
+        #expect(try repo.finishedSessions().isEmpty)
+        #expect(try repo.allSetLogs().isEmpty)
+        #expect(try repo.unfinishedSession()?.id == open.id)
+        #expect(try repo.deletePlan(id: plan.id) == false)   // the open workout still references the plan
+    }
+
     @Test func bodyWeightCRUD() throws {
         let e = BodyWeightEntry(measuredAt: .now, kilograms: 82.4, note: "morning")
         try repo.save(e)

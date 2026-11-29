@@ -74,6 +74,19 @@ final class AppModel {
 
     func dataChanged() { dataVersion += 1 }
 
+    func deleteWorkout(id: UUID) {
+        perform { try repository.deleteSession(id: id) }
+        dataChanged()
+    }
+
+    @discardableResult
+    func deleteAllHistory() -> Int {
+        var count = 0
+        perform { count = try repository.deleteAllHistory() }
+        dataChanged()
+        return count
+    }
+
     enum PlanImportResult: Equatable { case imported(UUID), unknownExercises(Int), invalid }
 
     /// Imports a plan file (PlanBundle JSON). The plan arrives as a draft unless `activate` is set.

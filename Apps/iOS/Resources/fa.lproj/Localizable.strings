@@ -217,3 +217,12 @@
 "Time is up" = "زمان تمام شد";
 "Elapsed" = "گذشته";
 "Remaining" = "مانده";
+"Delete" = "حذف";
+"Delete this workout?" = "این تمرین حذف شود؟";
+"This cannot be undone." = "این کار قابل بازگشت نیست.";
+"Delete all workout history" = "حذف کل تاریخچه تمرین";
+"Delete all workout history?" = "کل تاریخچه تمرین حذف شود؟";
+"Delete all" = "حذف همه";
+"Data" = "داده‌ها";
+"Plans and exercises are kept. A workout in progress is kept." = "برنامه‌ها و حرکات حذف نمی‌شوند. تمرین در جریان هم باقی می‌ماند.";
+"%@ workouts deleted" = "%@ تمرین حذف شد";
