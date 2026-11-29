@@ -155,6 +155,24 @@ struct SeedTests {
         }
     }
 
+    @Test func seedFillsMissingTextButKeepsUserEdits() throws {
+        let repo = GymRepository(container: try GymStoreFactory.makeContainer(inMemory: true))
+        let seed = try SeedLibrary(libraryJSON: Data(contentsOf: Self.seedDir.appendingPathComponent("library.json")))
+        try repo.importSeed(seed)
+        let all = try repo.exercises()
+        #expect(all.allSatisfy { !$0.instructions.fa.isEmpty && !$0.commonMistakes.fa.isEmpty && !$0.commonMistakes.en.isEmpty })
+
+        // Simulate an older install: Persian text missing, and a user edit on another field.
+        var plank = try #require(all.first { $0.name.en == "Plank" })
+        plank.instructions.fa = ""
+        plank.commonMistakes.en = "my own note"
+        try repo.save(plank)
+        try repo.importSeed(seed)
+        let updated = try #require(try repo.exercise(id: plank.id))
+        #expect(!updated.instructions.fa.isEmpty)           // filled
+        #expect(updated.commonMistakes.en == "my own note") // untouched
+    }
+
     @Test func missingFileIsDetected() throws {
         let repo = GymRepository(container: try GymStoreFactory.makeContainer(inMemory: true))
         let media = MediaAsset(kind: .video, fileNames: ["does-not-exist.mp4"], sha256: "x", byteSize: 1, source: .imported)

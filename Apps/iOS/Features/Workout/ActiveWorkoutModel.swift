@@ -65,6 +65,7 @@ final class ActiveWorkoutModel {
         try loadReferenceData()
         refreshDraft()
         rescheduleRestAlerts()
+        LiveActivityController.update(self)
     }
 
     private func loadReferenceData() throws {
@@ -164,6 +165,7 @@ final class ActiveWorkoutModel {
     func close() {
         restWatcher?.cancel()
         RestNotifier.cancel()
+        LiveActivityController.end()
         app.workoutEnded()
     }
 
@@ -181,6 +183,11 @@ final class ActiveWorkoutModel {
         try app.repository.append(events)       // persisted first
         refreshDraft()
         rescheduleRestAlerts()
+        if state.status == .finished || state.status == .abandoned {
+            LiveActivityController.end()
+        } else {
+            LiveActivityController.update(self)
+        }
     }
 
     /// Prefill weight/reps when the current set changes: this session's previous set of the exercise,
@@ -229,6 +236,7 @@ final class ActiveWorkoutModel {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard !Task.isCancelled, let self else { return }
             self.restFinishedTick += 1
+            LiveActivityController.update(self)
         }
     }
 }
@@ -238,6 +246,9 @@ enum RestNotifier {
     static let id = "rest-end"
 
     static func requestAuthorization() {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "skipNotificationPrompt") { return }   // simulator screenshots
+        #endif
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 

@@ -13,6 +13,7 @@ public struct SeedLibrary: Sendable {
         var secondary: [String]
         var equipment: [String]
         var instructions: LocalizedText
+        var commonMistakes: LocalizedText?
         var frames: [String]
         var mediaNote: String?
         var attribution: String?
@@ -40,6 +41,7 @@ public struct SeedLibrary: Sendable {
                 secondaryMuscles: e.secondary.compactMap(MuscleGroup.init(rawValue:)),
                 equipment: e.equipment.compactMap(Equipment.init(rawValue:)),
                 instructions: e.instructions,
+                commonMistakes: e.commonMistakes ?? .init(),
                 mediaIDs: media.map { [$0.id] } ?? [],
                 isCustom: false)
             return (exercise, media)
@@ -48,14 +50,29 @@ public struct SeedLibrary: Sendable {
 }
 
 extension GymRepository {
-    /// Inserts seed exercises that are not in the store yet. Never overwrites user edits. Returns the number inserted.
+    /// Inserts seed exercises that are not in the store yet, and fills text fields that are still empty on
+    /// existing seed exercises (e.g. Persian instructions added in a later app version).
+    /// Never overwrites anything the user has written. Returns the number of exercises inserted.
     @discardableResult
     public func importSeed(_ seed: SeedLibrary) throws -> Int {
         var inserted = 0
-        for (exercise, media) in seed.materialize() where try self.exercise(id: exercise.id) == nil {
-            if let media { try save(media) }
-            try save(exercise)
-            inserted += 1
+        for (seedExercise, media) in seed.materialize() {
+            guard var existing = try self.exercise(id: seedExercise.id) else {
+                if let media { try save(media) }
+                try save(seedExercise)
+                inserted += 1
+                continue
+            }
+            var changed = false
+            func fill(_ field: WritableKeyPath<Exercise, String>) {
+                if existing[keyPath: field].isEmpty && !seedExercise[keyPath: field].isEmpty {
+                    existing[keyPath: field] = seedExercise[keyPath: field]
+                    changed = true
+                }
+            }
+            fill(\.instructions.en); fill(\.instructions.fa)
+            fill(\.commonMistakes.en); fill(\.commonMistakes.fa)
+            if changed { try save(existing) }
         }
         return inserted
     }

@@ -12,6 +12,7 @@ RAW = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises
 def main(dataset_path, out_dir):
     here = pathlib.Path(__file__).parent
     mapping = json.loads((here / "seed_map.json").read_text(encoding="utf-8"))
+    texts = json.loads((here / "seed_text.json").read_text(encoding="utf-8"))
     dataset = {e["id"]: e for e in json.load(open(dataset_path, encoding="utf-8"))}
     out = pathlib.Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     library = []
@@ -34,7 +35,8 @@ def main(dataset_path, out_dir):
             "name": {"en": m["en"], "fa": m["fa"]},
             "aliases": m.get("aliases", []),
             "primary": m["primary"], "secondary": m["secondary"], "equipment": m["equipment"],
-            "instructions": {"en": "\n".join(src["instructions"]) if src else "", "fa": ""},
+            "instructions": {"en": "\n".join(src["instructions"]) if src else "", "fa": texts.get(m["slug"], {}).get("fa", "")},
+            "commonMistakes": {"en": texts.get(m["slug"], {}).get("mistakes_en", ""), "fa": texts.get(m["slug"], {}).get("mistakes_fa", "")},
             "frames": frames,
             "mediaNote": m.get("mediaNote"),
             "attribution": "free-exercise-db (public domain)" if frames else None,

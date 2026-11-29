@@ -28,7 +28,9 @@ targets:
       - path: Apps/iOS/Resources/SeedLibrary
         type: folder
         buildPhase: resources
+      - path: Apps/Shared
     dependencies:
+      - target: GymWidgets
       - package: GymKit
         product: GymDomain
       - package: GymKit
@@ -46,6 +48,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
         UIFileSharingEnabled: true
+        NSSupportsLiveActivities: true
         LSSupportsOpeningDocumentsInPlace: false
     settings:
       base:
@@ -55,6 +58,24 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
         LOCALIZATION_PREFERS_STRING_CATALOGS: NO
+  GymWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Apps/Widgets
+      - path: Apps/Shared
+    info:
+      path: Apps/Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Gym
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mohammadalikashani.gym.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
 schemes:
   GymApp:
     build:
