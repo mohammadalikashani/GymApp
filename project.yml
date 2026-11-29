@@ -40,7 +40,7 @@ targets:
     info:
       path: Apps/iOS/Info.plist
       properties:
-        CFBundleDisplayName: Gym
+        CFBundleDisplayName: Tamrin
         CFBundleLocalizations: [en, fa]
         CFBundleDevelopmentRegion: en
         UILaunchScreen:
@@ -67,7 +67,7 @@ targets:
     info:
       path: Apps/Widgets/Info.plist
       properties:
-        CFBundleDisplayName: Gym
+        CFBundleDisplayName: Tamrin
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
